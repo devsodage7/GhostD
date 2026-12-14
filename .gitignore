@@ -1,0 +1,9 @@
+dist/
+bin/
+obj/
+.vs/
+.env
+.env.*
+.secrets/
+node_modules/
+*.user
