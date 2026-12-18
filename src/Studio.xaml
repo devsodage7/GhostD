@@ -191,18 +191,124 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <ControlTemplate x:Key="SurfaceMenuTemplate" TargetType="ContextMenu">
+            <Grid Margin="10,6,10,12">
+                <Border CornerRadius="14" Background="#B80A0C11">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#FF000000" BlurRadius="24" ShadowDepth="5" Direction="270" Opacity="0.55" RenderingBias="Performance"/>
+                    </Border.Effect>
+                </Border>
+                <Border x:Name="Glass" CornerRadius="14" BorderThickness="1" ClipToBounds="True">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#70FFFFFF" Offset="0"/>
+                            <GradientStop Color="#22FFFFFF" Offset="0.45"/>
+                            <GradientStop Color="#3CFFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0.85,1">
+                            <GradientStop Color="#EE232833" Offset="0"/>
+                            <GradientStop Color="#DC14161C" Offset="0.52"/>
+                            <GradientStop Color="#EA1A1E27" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Grid>
+                        <Border CornerRadius="14" IsHitTestVisible="False" Opacity="0.62">
+                            <Border.Background>
+                                <RadialGradientBrush Center="0.16,0" GradientOrigin="0.16,0" RadiusX="0.9" RadiusY="0.95">
+                                    <GradientStop Color="#507FB8FF" Offset="0"/>
+                                    <GradientStop Color="#187FB8FF" Offset="0.52"/>
+                                    <GradientStop Color="#007FB8FF" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="14" IsHitTestVisible="False" Opacity="0.5">
+                            <Border.Background>
+                                <RadialGradientBrush Center="0.92,1" GradientOrigin="0.92,1" RadiusX="0.8" RadiusY="0.9">
+                                    <GradientStop Color="#3DFFB3D9" Offset="0"/>
+                                    <GradientStop Color="#10FFB3D9" Offset="0.55"/>
+                                    <GradientStop Color="#00FFB3D9" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Border CornerRadius="14" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0.25,1">
+                                    <GradientStop Color="#4AFFFFFF" Offset="0"/>
+                                    <GradientStop Color="#12FFFFFF" Offset="0.22"/>
+                                    <GradientStop Color="#00FFFFFF" Offset="0.5"/>
+                                    <GradientStop Color="#0AFFFFFF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <ScrollViewer x:Name="PART_ScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="5">
+                            <ScrollViewer.Template>
+                                <ControlTemplate TargetType="ScrollViewer">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Column="0"
+                                                                Margin="{TemplateBinding Padding}"
+                                                                CanContentScroll="{TemplateBinding CanContentScroll}"
+                                                                Content="{TemplateBinding Content}"
+                                                                ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Width="8" Margin="0,8,3,8"
+                                                   Orientation="Vertical" Minimum="0"
+                                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                                   Value="{TemplateBinding VerticalOffset}"
+                                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}">
+                                            <ScrollBar.Template>
+                                                <ControlTemplate TargetType="ScrollBar">
+                                                    <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+                                                        <Track.DecreaseRepeatButton>
+                                                            <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" Opacity="0" Focusable="False"/>
+                                                        </Track.DecreaseRepeatButton>
+                                                        <Track.Thumb>
+                                                            <Thumb MinHeight="24" Background="#70FFFFFF">
+                                                                <Thumb.Template>
+                                                                    <ControlTemplate TargetType="Thumb">
+                                                                        <Border CornerRadius="3" Background="{TemplateBinding Background}"/>
+                                                                    </ControlTemplate>
+                                                                </Thumb.Template>
+                                                            </Thumb>
+                                                        </Track.Thumb>
+                                                        <Track.IncreaseRepeatButton>
+                                                            <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" Opacity="0" Focusable="False"/>
+                                                        </Track.IncreaseRepeatButton>
+                                                    </Track>
+                                                </ControlTemplate>
+                                            </ScrollBar.Template>
+                                        </ScrollBar>
+                                    </Grid>
+                                </ControlTemplate>
+                            </ScrollViewer.Template>
+                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True"/>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+            </Grid>
+        </ControlTemplate>
         <Style x:Key="SurfaceMenuRow" TargetType="MenuItem">
-            <Setter Property="Foreground" Value="#F3F3F3"/>
+            <Setter Property="Foreground" Value="#F4F5F7"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
-                        <Border x:Name="Body" CornerRadius="6" Padding="10,6" Background="Transparent">
-                            <ContentPresenter ContentSource="Header"/>
+                        <Border x:Name="Body" CornerRadius="8" Padding="11,7" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Body" Property="Background" Value="#44474D"/></Trigger>
-                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#A5A8AE"/></Trigger>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Body" Property="Background" Value="#38FFFFFF"/>
+                                <Setter TargetName="Body" Property="BorderBrush" Value="#30FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="#B6BDCA"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>

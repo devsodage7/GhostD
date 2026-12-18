@@ -21,12 +21,13 @@ namespace GhostD
             menuOnDock = dock;
             var menu = new ContextMenu
             {
-                Background = BrushOf("#24262B"), BorderBrush = BrushOf("#4C4E54"),
-                Foreground = Brushes.White, Padding = new Thickness(5), MinWidth = 222, MaxWidth = 344,
-                MaxHeight = Math.Max(160, Area.Height - 65), PlacementTarget = anchor,
+                Template = (ControlTemplate)Window.FindResource("SurfaceMenuTemplate"),
+                Background = Brushes.Transparent, BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(0),
+                Foreground = Brushes.White, Padding = new Thickness(0), HasDropShadow = false,
+                MinWidth = 244, MaxWidth = 356, MaxHeight = Math.Max(168, Area.Height - 65), PlacementTarget = anchor,
                 Placement = !dock ? PlacementMode.Bottom : barOptions.Edge == 0 ? PlacementMode.Top :
                     barOptions.Edge == 1 ? PlacementMode.Right : PlacementMode.Left,
-                VerticalOffset = dock ? -4 : 4, StaysOpen = false
+                VerticalOffset = dock ? -2 : 2, StaysOpen = false
             };
             surfaceMenu = menu;
             menu.Closed += delegate
