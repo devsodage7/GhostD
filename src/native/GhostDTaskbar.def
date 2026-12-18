@@ -1,0 +1,6 @@
+LIBRARY GhostDTaskbar
+EXPORTS
+  DllGetClassObject PRIVATE
+  DllCanUnloadNow PRIVATE
+  GhostDTaskbarHookProc
+  GhostDInstallHook

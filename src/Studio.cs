@@ -1,592 +1,661 @@
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+using Ink = System.Drawing.Color;
 
 namespace GhostD
 {
-    internal sealed class Studio
+    internal sealed partial class Studio : IDisposable
     {
-        private readonly Rainmeter rainmeter = new Rainmeter();
-        private readonly string[] pages = { "Studio", "Skins", "Layouts", "Packages", "Settings" };
-        private readonly ListBox skinList;
-        private readonly ListBox layoutList;
-        private readonly TextBox search;
-        private Engine engine = new Engine();
-        private Library library;
-        private string selectedPackage;
-        private string filter = "";
-        private bool activeOnly;
-        private bool busy;
+        internal readonly Window Window;
+        internal readonly Readout Data = new Readout();
+        internal Desk Current { get { return profile.Current; } }
+        internal Kind Selected { get; private set; }
+        internal Rect Area { get; private set; }
+        internal double Dpi { get; private set; }
+        internal bool Hidden { get; private set; }
+        internal bool Exiting { get; private set; }
+        internal bool Snap { get { return profile.Snap; } }
 
-        public Window Window { get; private set; }
+        private readonly Profile profile;
+        private readonly List<WidgetWindow> windows = new List<WidgetWindow>();
+        private readonly DispatcherTimer clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        private readonly DispatcherTimer write = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        private readonly Forms.NotifyIcon tray;
+        private readonly Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
+        private readonly System.Drawing.Icon icon;
+        private readonly string settings = Files.Settings;
+        private Desk lastLayout;
+        private bool ready, dirty, appearanceReady, lightTheme, highContrast;
+        private int ticks;
+        private View returnMode = View.Bar;
+        private Forms.ToolStripMenuItem musicToggle, previousItem, playPauseItem, nextItem, taskbarToggle;
+        private readonly Dictionary<View, Forms.ToolStripMenuItem> modeItems = new Dictionary<View, Forms.ToolStripMenuItem>();
+        private readonly Dictionary<TaskbarMode, Forms.ToolStripMenuItem> taskbarItems = new Dictionary<TaskbarMode, Forms.ToolStripMenuItem>();
 
-        public Studio()
+        internal Studio()
         {
-            Window = App.LoadWindow();
-            skinList = Control<ListBox>("SkinList");
-            layoutList = Control<ListBox>("LayoutList");
-            search = Control<TextBox>("Search");
-
-            foreach (string page in pages)
+            try { profile = Files.Open(); }
+            catch (Exception)
             {
-                string name = page;
-                Control<RadioButton>("Nav" + page).Checked += (sender, args) => ShowPage(name);
+                profile = new Profile();
+                settings = Path.Combine(Files.Folder, "recovered-" + Guid.NewGuid().ToString("N") + ".xml");
             }
-            Window.Loaded += OnLoaded;
-            Window.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnClick));
-            Window.PreviewKeyDown += OnKey;
-            Window.DragOver += OnDragOver;
-            Window.Drop += OnDrop;
-            search.TextChanged += (sender, args) => UpdateFilter();
-            skinList.SelectionChanged += (sender, args) => UpdateSkinControls();
-            layoutList.SelectionChanged += (sender, args) => UpdateLayoutControls();
-        }
-
-        private async void OnLoaded(object sender, RoutedEventArgs args)
-        {
-            Window.Loaded -= OnLoaded;
-            await Run("Reading the desktop library…", async delegate
+            Window = App.Read<Window>("Studio.xaml");
+            Application.Current.MainWindow = Window;
+            Window.Icon = App.Read<DrawingImage>("Mark.xaml");
+            Get<Image>("Mark").Source = Window.Icon;
+            Window.DataContext = Data;
+            Get<Grid>("Map").Background = Ridgeline.Draw();
+            Window.Loaded += delegate
             {
-                rainmeter.Attach(HwndSource.FromHwnd(new WindowInteropHelper(Window).Handle));
-                await Rescan();
-                Report(engine.Running ? "Connected to Rainmeter." : "Ready.", false);
-            });
-        }
-
-        private async void OnClick(object sender, RoutedEventArgs args)
-        {
-            var button = args.Source as ButtonBase;
-            var action = button == null ? null : button.Tag as string;
-            if (action == null) return;
-
-            if (action.StartsWith("page:", StringComparison.Ordinal))
+                if (ready) return;
+                ready = true;
+                BuildControls();
+                BuildTaskbar();
+                BuildWallpaper();
+                RefreshAppearance(true);
+                UpdateArea();
+                BuildBars();
+                UpdateArea();
+                SelectFirst();
+                foreach (var tile in Current.Tiles)
+                    windows.Add(new WidgetWindow(this, tile, Get<Canvas>("Miniatures")));
+                Render();
+                LayoutList();
+                Status(settings == Files.Settings ? "Right-click a desktop widget to edit it." : "Could not read desk.xml. Changes will be saved in a recovery file.");
+                clock.Start();
+            };
+            Window.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
-                ShowPage(action.Substring(5));
-                return;
-            }
-            switch (action)
+                if (Exiting) return;
+                e.Cancel = true;
+                Window.Hide();
+                Save();
+            };
+            Window.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(Click));
+            Window.AddHandler(RadioButton.CheckedEvent, new RoutedEventHandler(TabChecked));
+            Window.PreviewKeyDown += Keys;
+            Window.Activated += Restack;
+            Window.Deactivated += Restack;
+            Window.StateChanged += Restack;
+            Window.StateChanged += delegate { if (Window.WindowState == WindowState.Minimized) CloseWallpaperPreview(); };
+            Window.IsVisibleChanged += delegate { Restack(Window, EventArgs.Empty); };
+            Window.IsVisibleChanged += delegate { if (!Window.IsVisible) CloseWallpaperPreview(); };
+            clock.Tick += delegate
             {
-                case "close": Window.Close(); return;
-                case "minimize": SystemCommands.MinimizeWindow(Window); return;
-                case "maximize":
-                    if (Window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(Window);
-                    else SystemCommands.MaximizeWindow(Window);
-                    return;
-                case "filter-active": UpdateFilter(); return;
-            }
-            if (busy) return;
-
-            switch (action)
+                // Only the frame sampler produces a new reading every half second.
+                if ((++ticks & 1) != 0) { Data.RefreshFps(); return; }
+                Data.Tick();
+                TickSkins();
+                foreach (var window in windows) window.RefreshAccessibility();
+                UpdateTray();
+                if ((ticks & 7) == 0) RefreshAppearance(false);
+                TaskbarTick();
+                WallpaperTick();
+                BarTick();
+            };
+            write.Tick += delegate { write.Stop(); Save(); };
+            SystemEvents.DisplaySettingsChanged += DisplayChanged;
+            SystemEvents.UserPreferenceChanged += PreferenceChanged;
+            icon = System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
+            tray = new Forms.NotifyIcon { Icon = icon, Text = "ghost|D", ContextMenuStrip = menu, Visible = true };
+            tray.MouseClick += delegate(object sender, Forms.MouseEventArgs e) { if (e.Button == Forms.MouseButtons.Left) Open(); };
+            menu.Items.Add("Open ghost|D", null, delegate { Open(); });
+            var visibility = menu.Items.Add("Hide widgets", null, delegate { HideWidgets(); });
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            foreach (View view in Enum.GetValues(typeof(View)))
             {
-                case "scan": await ScanFromUi(); break;
-                case "start-engine": await Run("Starting Rainmeter…", async delegate
+                View choice = view;
+                var item = new Forms.ToolStripMenuItem("ScreenStats · " + ModeName(choice), null, delegate
                 {
-                    await EnsureRunning();
-                    await Rescan();
-                    Report("Rainmeter is connected.", false);
-                }); break;
-                case "engine-settings": ShowPage("Settings"); break;
-                case "choose-engine": await ChooseEngine(); break;
-                case "auto-engine": await SetEngine(null); break;
-                case "add-starters": await AddStarters(); break;
-                case "load-skin": await SetSkinLoaded(true); break;
-                case "unload-skin": await SetSkinLoaded(false); break;
-                case "refresh-skin": await SkinCommand("Refresh"); break;
-                case "manage-skin": await SkinCommand("Manage"); break;
-                case "edit-skin": await EditSkin(); break;
-                case "skin-folder": await OpenFolder(library == null || SelectedSkin == null ? null : Path.GetDirectoryName(SelectedSkin.FullPath)); break;
-                case "import-layout": await ImportLayout(); break;
-                case "apply-layout": await ApplyLayout(); break;
-                case "layout-manager": await NativeDialog("Manage", "Layouts"); break;
-                case "native-settings": await NativeDialog("Manage", "Settings"); break;
-                case "native-plugins": await NativeDialog("About", "Plugins"); break;
-                case "browse-package": await BrowsePackage(); break;
-                case "install-package": await InstallPackage(); break;
-                case "extension-folder": await ShowExtension(); break;
-                case "layout-folder": await OpenFolder(library == null ? null : library.LayoutsFolder); break;
-                case "skins-folder": await OpenFolder(library == null ? null : library.SkinsFolder); break;
-                case "profile-folder": await OpenFolder(library == null ? null : library.SettingsFolder); break;
-                case "plugin-folder": await OpenFolder(library == null ? null : library.PluginsFolder); break;
-                case "addons-folder": await OpenFolder(library == null ? null : library.AddonsFolder); break;
-                case "get-engine": OpenUrl("https://www.rainmeter.net/"); break;
-                case "manual": OpenUrl("https://docs.rainmeter.net/manual/"); break;
-            }
-        }
-
-        private async void OnKey(object sender, KeyEventArgs args)
-        {
-            if (busy) return;
-            if (args.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
-            {
-                args.Handled = true;
-                ShowPage("Skins");
-                search.Focus();
-                search.SelectAll();
-            }
-            else if (args.Key == Key.F5)
-            {
-                args.Handled = true;
-                await ScanFromUi();
-            }
-        }
-
-        private static string DroppedPackage(IDataObject data)
-        {
-            if (!data.GetDataPresent(DataFormats.FileDrop)) return null;
-            var paths = data.GetData(DataFormats.FileDrop) as string[];
-            if (paths == null || paths.Length != 1) return null;
-            return String.Equals(Path.GetExtension(paths[0]), ".rmskin", StringComparison.OrdinalIgnoreCase) ? paths[0] : null;
-        }
-
-        private void OnDragOver(object sender, DragEventArgs args)
-        {
-            args.Effects = !busy && DroppedPackage(args.Data) != null ? DragDropEffects.Copy : DragDropEffects.None;
-            args.Handled = true;
-        }
-
-        private async void OnDrop(object sender, DragEventArgs args)
-        {
-            args.Handled = true;
-            if (busy) return;
-            string file = DroppedPackage(args.Data);
-            if (file != null) await InspectPackage(file);
-        }
-
-        private void ShowPage(string name)
-        {
-            foreach (string page in pages)
-            {
-                Control<FrameworkElement>(page + "Page").Visibility = page == name ? Visibility.Visible : Visibility.Collapsed;
-            }
-            var tab = Control<RadioButton>("Nav" + name);
-            if (tab.IsChecked != true) tab.IsChecked = true;
-        }
-
-        private Task ScanFromUi()
-        {
-            return Run("Scanning Rainmeter folders…", async delegate
-            {
-                await Rescan();
-                string message = "Library updated.";
-                if (library.SkippedFolders > 0) message += " Some folders could not be read.";
-                Report(message, false);
-            });
-        }
-
-        private async Task Rescan()
-        {
-            var oldSkin = SelectedSkin;
-            var oldLayout = SelectedLayout;
-            engine = rainmeter.Find();
-            var paths = await rainmeter.QueryPaths(engine);
-            library = await Task.Run(() => Library.Scan(engine, paths));
-
-            skinList.ItemsSource = library.Skins;
-            CollectionViewSource.GetDefaultView(skinList.ItemsSource).Filter = MatchesFilter;
-            if (oldSkin != null)
-            {
-                skinList.SelectedItem = library.Skins.FirstOrDefault(skin =>
-                    String.Equals(skin.FullPath, oldSkin.FullPath, StringComparison.OrdinalIgnoreCase));
-            }
-            layoutList.ItemsSource = library.Layouts;
-            if (oldLayout != null)
-            {
-                layoutList.SelectedItem = library.Layouts.FirstOrDefault(layout =>
-                    String.Equals(layout.Folder, oldLayout.Folder, StringComparison.OrdinalIgnoreCase));
-            }
-            var extensions = Control<ListBox>("ExtensionList");
-            extensions.ItemsSource = library.Extensions;
-            extensions.Visibility = library.Extensions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Control<TextBlock>("ExtensionsEmpty").Visibility = library.Extensions.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            Control<TextBlock>("LayoutsEmpty").Visibility = library.Layouts.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-
-            ShowEngine();
-            SetText("SkinTotal", library.Skins.Count.ToString());
-            SetText("LayoutTotal", library.Layouts.Count.ToString());
-            SetText("ExtensionTotal", library.Extensions.Count.ToString());
-            SetText("ActiveTotal", library.Skins.Count(skin => skin.Active) + " on desktop");
-            UpdateFilter();
-            UpdateLayoutControls();
-        }
-
-        private void ShowEngine()
-        {
-            bool located = engine.Exe != null;
-            string version = located ? FileVersionInfo.GetVersionInfo(engine.Exe).FileVersion : "";
-            SetText("EngineState", engine.Running ? "Engine online" : located ? "Engine ready" : "No engine found");
-            SetText("EngineCaption", located ? "Rainmeter " + version : "Connect Rainmeter in Settings");
-            Control<System.Windows.Shapes.Ellipse>("EngineDot").Fill = engine.Running
-                ? (Brush)Window.FindResource("SeaGlass") : new SolidColorBrush(Color.FromRgb(227, 186, 122));
-
-            var button = Control<Button>("SidebarEngineButton");
-            button.Content = engine.Running ? "Connection settings" : located ? "Start engine" : "Select engine";
-            button.Tag = located && !engine.Running ? "start-engine" : "engine-settings";
-            SetText("EnginePathText", engine.Exe ?? "No Rainmeter installation selected.");
-            SetText("EngineVersionText", (rainmeter.Preferred == null ? "Auto-detect" : "Manual selection") +
-                (located ? "  ·  Rainmeter " + version : ""));
-            SetText("ProfilePathText", "Settings: " + library.SettingsFolder);
-            SetText("SkinPathText", "Skins: " + library.SkinsFolder);
-            Control<Button>("InstallPackageButton").IsEnabled = selectedPackage != null && File.Exists(engine.Installer);
-        }
-
-        private bool MatchesFilter(object item)
-        {
-            var skin = (Skin)item;
-            if (activeOnly && !skin.Active) return false;
-            return filter.Length == 0 || skin.Config.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                skin.File.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private void UpdateFilter()
-        {
-            filter = search.Text.Trim();
-            activeOnly = Control<CheckBox>("ActiveOnly").IsChecked == true;
-            Control<TextBlock>("SearchHint").Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (skinList.ItemsSource != null) CollectionViewSource.GetDefaultView(skinList.ItemsSource).Refresh();
-            var empty = Control<TextBlock>("SkinEmpty");
-            empty.Visibility = skinList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            empty.Text = library == null || library.Skins.Count == 0
-                ? "No skins yet. Add the starter skins in Studio or open a package." : "No variants match this filter.";
-            UpdateSkinControls();
-        }
-
-        private void UpdateSkinControls()
-        {
-            var skin = SelectedSkin;
-            Control<WrapPanel>("SkinActions").IsEnabled = skin != null;
-            Control<Button>("LoadSkinButton").IsEnabled = skin != null && !skin.Active && engine.Exe != null;
-            Control<Button>("UnloadSkinButton").IsEnabled = skin != null && skin.Active;
-            Control<Button>("RefreshSkinButton").IsEnabled = skin != null && skin.Active;
-            SetText("SkinDetail", skin == null ? "Select a skin to manage it." : skin.Config + "\\" + skin.File);
-        }
-
-        private void UpdateLayoutControls()
-        {
-            var layout = SelectedLayout;
-            Control<Button>("ApplyButton").IsEnabled = engine.Exe != null && layout != null;
-            SetText("LayoutDetail", layout == null ? "Select a layout to check its skins." : layout.Title + "  ·  " + layout.Subtitle);
-            string hint = "";
-            if (layout != null && layout.Readable)
-            {
-                hint = layout.Missing.Length == 0
-                    ? "All referenced configs and variant slots are available."
-                    : "Unavailable: " + String.Join(", ", layout.Missing.Take(4)) +
-                        (layout.Missing.Length > 4 ? " +" + (layout.Missing.Length - 4) + " more" : "");
-            }
-            SetText("LayoutMissing", hint);
-        }
-
-        private async Task EnsureRunning()
-        {
-            engine = rainmeter.Find();
-            if (engine.Running) return;
-            rainmeter.Start(engine);
-            for (int attempt = 0; attempt < 32; attempt++)
-            {
-                await Task.Delay(160);
-                engine = rainmeter.Find();
-                if (engine.Running && engine.Tray != IntPtr.Zero) return;
-            }
-            if (!engine.Running) throw new InvalidOperationException("Rainmeter did not open. Check your installation and try again.");
-        }
-
-        private async Task ChooseEngine()
-        {
-            var picker = new OpenFileDialog { Filter = "Rainmeter engine (Rainmeter.exe)|Rainmeter.exe", CheckFileExists = true };
-            if (picker.ShowDialog(Window) == true) await SetEngine(picker.FileName);
-        }
-
-        private Task SetEngine(string exe)
-        {
-            return Run("Checking engine selection…", async delegate
-            {
-                rainmeter.Choose(exe);
-                await Rescan();
-                Report(engine.Exe == null ? "No Rainmeter installation found." : "Rainmeter installation selected.", false);
-            });
-        }
-
-        private Task AddStarters()
-        {
-            return Run("Adding starter skins…", async delegate
-            {
-                await EnsureRunning();
-                var paths = await rainmeter.QueryPaths(engine);
-                var added = await Task.Run(delegate
-                {
-                    var profile = Library.ForProfile(engine, paths);
-                    return Tuple.Create(profile.AddStarterSkins(), profile.AddStarterLayouts());
+                    Current.Get(Kind.ScreenStats).Visible = true;
+                    Hidden = false;
+                    Selected = Kind.ScreenStats;
+                    SetMode(choice);
                 });
-                if (added.Item1 > 0) await Rainmeter.Send(engine, "RefreshApp");
-                await Rescan();
-                ShowPage("Skins");
-                Control<CheckBox>("ActiveOnly").IsChecked = false;
-                search.Text = "GhostD";
-                UpdateFilter();
-                Report(added.Item1 + added.Item2 > 0
-                    ? "Starter skins and layouts are ready. Select a skin to load it."
-                    : "Starter skins and layouts are already in this library.", false);
-            });
-        }
-
-        private Task SetSkinLoaded(bool load)
-        {
-            var skin = SelectedSkin;
-            if (skin == null) return Task.CompletedTask;
-            return Run(load ? "Loading skin…" : "Unloading skin…", async delegate
-            {
-                if (!File.Exists(skin.FullPath) && load) throw new FileNotFoundException("This skin was moved or removed. Rescan the library.");
-                await EnsureRunning();
-                if (load) await Rainmeter.Send(engine, "ActivateConfig", skin.Config, skin.File);
-                else await Rainmeter.Send(engine, "DeactivateConfig", skin.Config);
-
-                HashSet<string> open = null;
-                for (int attempt = 0; attempt < 12; attempt++)
-                {
-                    await Task.Delay(140);
-                    open = await Task.Run(() => Rainmeter.LoadedSkins(engine));
-                    if (open.Contains(skin.FullPath) == load) break;
-                }
-                foreach (var item in library.Skins) item.Active = open.Contains(item.FullPath);
-                SetText("ActiveTotal", library.Skins.Count(item => item.Active) + " on desktop");
-                ShowEngine();
-                UpdateFilter();
-                if (skin.Active == load) Report(load ? skin.Title + " is on the desktop." : skin.Title + " was unloaded.", false);
-                else Report("Rainmeter did not change this skin. Check Game Mode or the native log.", true);
-            });
-        }
-
-        private Task SkinCommand(string verb)
-        {
-            var skin = SelectedSkin;
-            if (skin == null) return Task.CompletedTask;
-            return Run("Contacting Rainmeter…", async delegate
-            {
-                await EnsureRunning();
-                if (verb == "Manage") await Rainmeter.Send(engine, "Manage", "Skins", skin.Config, skin.File);
-                else await Rainmeter.Send(engine, "Refresh", skin.Config);
-                Report(verb == "Manage" ? "Opened Rainmeter’s skin controls." : "Skin refresh requested.", false);
-            });
-        }
-
-        private Task NativeDialog(string verb, string tab)
-        {
-            return Run("Opening Rainmeter…", async delegate
-            {
-                await EnsureRunning();
-                await Rainmeter.Send(engine, verb, tab);
-                ShowEngine();
-                Report("Opened Rainmeter: " + tab + ".", false);
-            });
-        }
-
-        private Task EditSkin()
-        {
-            var skin = SelectedSkin;
-            if (skin == null) return Task.CompletedTask;
-            return Run("Opening the skin INI…", delegate
-            {
-                if (!File.Exists(skin.FullPath)) throw new FileNotFoundException("The skin file was moved or removed.");
-                var notepad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe");
-                using (Process.Start(new ProcessStartInfo(notepad, "\"" + skin.FullPath + "\"") { UseShellExecute = false })) { }
-                Report("Opened " + skin.File + " in Notepad.", false);
-                return Task.CompletedTask;
-            });
-        }
-
-        private async Task ImportLayout()
-        {
-            if (library == null || engine.Exe == null)
-            {
-                Report("Select an engine in Settings before importing a layout.", true);
-                return;
+                modeItems.Add(choice, item);
+                menu.Items.Add(item);
             }
-            var picker = new OpenFileDialog { Filter = "Saved layout (Rainmeter.ini)|Rainmeter.ini", CheckFileExists = true };
-            if (picker.ShowDialog(Window) != true) return;
-            await Run("Importing layout…", async delegate
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            musicToggle = new Forms.ToolStripMenuItem("Music mode", null, delegate { ToggleTrayMusic(); });
+            previousItem = new Forms.ToolStripMenuItem("Previous track", null, delegate { Data.Act("previous"); UpdateTray(); });
+            playPauseItem = new Forms.ToolStripMenuItem("Play / pause", null, delegate { Data.Act("toggle"); UpdateTray(); });
+            nextItem = new Forms.ToolStripMenuItem("Next track", null, delegate { Data.Act("next"); UpdateTray(); });
+            menu.Items.Add(musicToggle);
+            menu.Items.Add(previousItem);
+            menu.Items.Add(playPauseItem);
+            menu.Items.Add(nextItem);
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            var taskbarMenu = new Forms.ToolStripMenuItem("Taskbar");
+            taskbarToggle = new Forms.ToolStripMenuItem("Style the taskbar", null, delegate { SetTaskbarEnabled(!Taskbar.Enabled); });
+            taskbarMenu.DropDownItems.Add(taskbarToggle);
+            taskbarMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+            taskbarMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("Appearance") { Enabled = false });
+            foreach (TaskbarMode mode in Enum.GetValues(typeof(TaskbarMode)))
             {
-                string currentIni = Path.Combine(library.SettingsFolder, "Rainmeter.ini");
-                if (String.Equals(Path.GetFullPath(picker.FileName), Path.GetFullPath(currentIni), StringComparison.OrdinalIgnoreCase))
+                TaskbarMode choice = mode;
+                var item = new Forms.ToolStripMenuItem(TaskbarStyle.Name(choice), null, delegate
                 {
-                    throw new InvalidOperationException("That is the active profile. Use Save in Rainmeter to capture it as a layout.");
-                }
-                await Task.Run(() => library.ImportLayout(picker.FileName));
-                await Rescan();
-                Report("Layout imported. It has not been applied.", false);
-            });
-        }
-
-        private async Task ApplyLayout()
-        {
-            var layout = SelectedLayout;
-            if (layout == null) return;
-            string message = "Apply “" + layout.Title + "” to the Rainmeter desktop?";
-            if (layout.Missing.Length > 0) message += "\n\n" + layout.Missing.Length + " config(s) or saved variants are unavailable.";
-            if (layout.Wallpaper && layout.Name != "@Backup") message += "\n\nThis layout includes a wallpaper.";
-            if (MessageBox.Show(Window, message, "Apply layout", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                MessageBoxResult.No) != MessageBoxResult.Yes) return;
-
-            await Run("Applying layout…", async delegate
-            {
-                if (!File.Exists(Path.Combine(layout.Folder, "Rainmeter.ini"))) throw new FileNotFoundException("This layout no longer exists.");
-                await EnsureRunning();
-                await Rainmeter.Send(engine, "LoadLayout", layout.Name);
-                await Task.Delay(350);
-                await Rescan();
-                Report("Layout sent to Rainmeter: " + layout.Title + ".", false);
-            });
-        }
-
-        private async Task BrowsePackage()
-        {
-            var picker = new OpenFileDialog { Filter = "Rainmeter packages (*.rmskin)|*.rmskin", CheckFileExists = true };
-            if (picker.ShowDialog(Window) == true) await InspectPackage(picker.FileName);
-        }
-
-        private Task InspectPackage(string file)
-        {
-            ShowPage("Packages");
-            return Run("Reading package inventory…", async delegate
-            {
-                selectedPackage = null;
-                Control<StackPanel>("PackageReview").Visibility = Visibility.Collapsed;
-                SkinPackage package;
-                try
-                {
-                    package = await Task.Run(() => SkinPackage.Inspect(file));
-                }
-                catch (InvalidDataException)
-                {
-                    selectedPackage = file;
-                    SetText("PackageName", Path.GetFileName(file));
-                    SetText("PackageMeta", "The ZIP inventory could not be read.");
-                    SetText("PackageComponents", "Contents not verified");
-                    SetText("PackageNotice", "Rainmeter’s installer can check whether this file uses a supported format.");
-                    SetText("PackageFiles", "No file preview.");
-                    ShowPackageActions();
-                    Report("Could not preview this package.", true);
-                    return;
-                }
-                selectedPackage = package.File;
-                SetText("PackageName", package.Name);
-                var metadata = new[] { package.Author, package.Version, package.MinimumRainmeter == null ? null : "Rainmeter " + package.MinimumRainmeter + " or newer" };
-                var known = metadata.Where(value => !String.IsNullOrWhiteSpace(value)).Select(ShortLabel);
-                SetText("PackageMeta", known.Any() ? String.Join("  ·  ", known) : Path.GetFileName(package.File));
-                SetText("PackageComponents", String.Format("{0} skin suites  ·  {1} layouts  ·  {2} DLLs  ·  {3} add-ons  ·  {4} Lua files  ·  {5} executables/scripts",
-                    package.Skins, package.Layouts, package.Plugins, package.Addons, package.Scripts, package.Programs));
-                SetText("PackageNotice", (package.HasManifest ? "" : "No recognised package manifest. ") +
-                    "Counts are based on file names. The native installer handles compatibility and installation.");
-                SetText("PackageFiles", package.Contents.Length == 0 ? "No files to preview." : String.Join("\n", package.Contents.Select(ShortLabel)));
-                ShowPackageActions();
-                Report("Package preview ready.", false);
-            });
-        }
-
-        private static string ShortLabel(string text)
-        {
-            return text.Length > 140 ? text.Substring(0, 137) + "…" : text;
-        }
-
-        private void ShowPackageActions()
-        {
-            Control<StackPanel>("PackageReview").Visibility = Visibility.Visible;
-            Control<Button>("InstallPackageButton").IsEnabled = File.Exists(engine.Installer);
-        }
-
-        private Task InstallPackage()
-        {
-            return Run("Opening the native skin installer…", async delegate
-            {
-                var current = rainmeter.Find();
-                var paths = await rainmeter.QueryPaths(current);
-                if (paths.Settings != null && !Library.SameFolder(paths.Settings, Library.DefaultSettingsFolder(current)))
-                {
-                    throw new InvalidOperationException("Rainmeter’s package installer targets the standard or portable profile, not this custom INI location.");
-                }
-                Rainmeter.OpenPackage(current, selectedPackage);
-                Report("Review the native installer. Press F5 here when it closes.", false);
-            });
-        }
-
-        private Task ShowExtension()
-        {
-            var extension = Control<ListBox>("ExtensionList").SelectedItem as Extension;
-            if (extension == null)
-            {
-                Report("Select a plugin or add-on first.", true);
-                return Task.CompletedTask;
+                    Taskbar.Mode = choice;
+                    SetTaskbarEnabled(true);
+                });
+                taskbarItems.Add(choice, item);
+                taskbarMenu.DropDownItems.Add(item);
             }
-            return OpenFolder(Directory.Exists(extension.Path) ? extension.Path : Path.GetDirectoryName(extension.Path));
-        }
-
-        private Task OpenFolder(string folder)
-        {
-            return Run("Opening folder…", delegate
+            taskbarMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+            taskbarMenu.DropDownItems.Add(new Forms.ToolStripMenuItem("Preview for 10 seconds", null, delegate { StartPreview(); }));
+            menu.Items.Add(taskbarMenu);
+            menu.Items.Add(WallpaperTray());
+            menu.Items.Add(BarTray());
+            menu.Items.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add("Quit ghost|D", null, delegate { Quit(); });
+            menu.Opening += delegate
             {
-                if (!Directory.Exists(folder)) throw new DirectoryNotFoundException("This folder has not been created for the selected profile.");
-                using (Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })) { }
-                Report("Opened folder.", false);
-                return Task.CompletedTask;
-            });
+                Data.Tick();
+                UpdateTray();
+                visibility.Text = Hidden ? "Show widgets" : "Hide widgets";
+                bool statsOn = !Hidden && Current.Get(Kind.ScreenStats).Visible;
+                bool music = statsOn && Current.Mode == View.Music;
+                var accent = ((SolidColorBrush)Application.Current.FindResource("Accent")).Color;
+                foreach (var pair in modeItems)
+                {
+                    bool active = statsOn && Current.Mode == pair.Key;
+                    pair.Value.Checked = active;
+                    pair.Value.ForeColor = active && !highContrast ? Ink.FromArgb(accent.R, accent.G, accent.B) : menu.ForeColor;
+                }
+                musicToggle.Visible = Current.Get(Kind.ScreenStats).Visible;
+                musicToggle.Checked = music;
+                musicToggle.Text = music ? "Turn off music mode" : "Music mode";
+                previousItem.Visible = playPauseItem.Visible = nextItem.Visible = music;
+                previousItem.Enabled = music && Data.CanPrevious;
+                playPauseItem.Enabled = music && Data.CanPlay;
+                nextItem.Enabled = music && Data.CanNext;
+                playPauseItem.Text = Data.IsPlaying ? "Pause" : "Play";
+                taskbarToggle.Checked = Taskbar.Enabled;
+                foreach (var pair in taskbarItems) pair.Value.Checked = Taskbar.Mode == pair.Key;
+            };
+            Data.SessionDone += delegate
+            {
+                tray.ShowBalloonTip(4000, "Focus timer", "25 minutes complete. Time for a break.", Forms.ToolTipIcon.Info);
+            };
         }
 
-        private void OpenUrl(string url)
+        private sealed class TrayColors : Forms.ProfessionalColorTable
+        {
+            private readonly bool light;
+            public TrayColors(bool light)
+            {
+                this.light = light;
+                UseSystemColors = false;
+            }
+            public override Ink ToolStripDropDownBackground { get { return light ? Ink.FromArgb(242, 242, 244) : Ink.FromArgb(27, 28, 31); } }
+            public override Ink MenuItemSelected { get { return light ? Ink.FromArgb(212, 214, 218) : Ink.FromArgb(53, 55, 59); } }
+            public override Ink MenuItemBorder { get { return light ? Ink.FromArgb(176, 178, 184) : Ink.FromArgb(62, 64, 68); } }
+            public override Ink MenuBorder { get { return light ? Ink.FromArgb(184, 186, 190) : Ink.FromArgb(62, 64, 68); } }
+            public override Ink SeparatorDark { get { return MenuBorder; } }
+            public override Ink SeparatorLight { get { return ToolStripDropDownBackground; } }
+        }
+
+        private T Get<T>(string name) where T : FrameworkElement { return (T)Window.FindName(name); }
+        private void Status(string value)
+        {
+            var output = Get<TextBlock>("Status");
+            output.Text = value;
+            output.ToolTip = value;
+        }
+
+        internal void Open()
+        {
+            if (Exiting) return;
+            Window.Show();
+            if (Window.WindowState == WindowState.Minimized) Window.WindowState = WindowState.Normal;
+            Window.Activate();
+        }
+
+        private void Restack(object sender, EventArgs e)
+        {
+            if (Exiting) return;
+            Window.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (Exiting) return;
+                foreach (var widget in windows) widget.Stack();
+            }));
+        }
+
+        private void UpdateArea()
+        {
+            Dpi = VisualTreeHelper.GetDpi(Window).DpiScaleX;
+            Area = WidgetArea(SystemParameters.WorkArea);
+            var map = Get<Grid>("Map");
+            map.Width = Area.Width;
+            map.Height = Area.Height;
+            map.Clip = new RectangleGeometry(new Rect(Area.Size), 30, 30);
+            Get<TextBlock>("DisplayText").Text = String.Format("Work area  ·  {0:0} × {1:0}", Area.Width * Dpi, Area.Height * Dpi);
+        }
+
+        private void DisplayChanged(object sender, EventArgs e)
+        {
+            Window.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (!ready || Exiting) return;
+                UpdateArea();
+                RefreshDesktopBars(true);
+                UpdateArea();
+                Render();
+                RefreshAppearance(true);
+                WallpaperDisplays();
+            }));
+        }
+
+        private void PreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            Window.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (!ready || Exiting) return;
+                if (e.Category == UserPreferenceCategory.Desktop)
+                {
+                    UpdateArea();
+                    Render();
+                }
+                RefreshAppearance(true);
+            }));
+        }
+
+        private static bool ReadLightTheme()
         {
             try
             {
-                using (Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { }
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    object value = key == null ? null : key.GetValue("AppsUseLightTheme");
+                    return !(value is int) || (int)value != 0;
+                }
             }
-            catch (System.ComponentModel.Win32Exception error) { Report(error.Message, true); }
+            catch (UnauthorizedAccessException) { return true; }
+            catch (System.Security.SecurityException) { return true; }
+            catch (IOException) { return true; }
         }
 
-        private async Task Run(string caption, Func<Task> action)
+        private void RefreshAppearance(bool force)
         {
-            if (busy) return;
-            busy = true;
-            Report(caption, false);
-            var progress = Control<ProgressBar>("Working");
-            progress.Visibility = Visibility.Visible;
-            progress.IsIndeterminate = true;
-            try { await action(); }
-            catch (Exception error) { Report(error.GetBaseException().Message, true); }
-            finally
+            bool light = ReadLightTheme();
+            bool contrast = SystemParameters.HighContrast;
+            if (!force && appearanceReady && light == lightTheme && contrast == highContrast) return;
+            ApplyAppearance(light, contrast);
+        }
+
+        private static SolidColorBrush Freeze(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        private void ApplyAppearance(bool light, bool contrast)
+        {
+            lightTheme = light;
+            highContrast = contrast;
+            appearanceReady = true;
+            var res = Application.Current.Resources;
+            Color body, edge, divider, ink, sub, label, glyph, cool, warm, hot, pillInk, shadow;
+            bool shadowOn = !contrast;
+            if (contrast)
             {
-                progress.IsIndeterminate = false;
-                progress.Visibility = Visibility.Collapsed;
-                busy = false;
+                Color window = SystemColors.WindowColor, text = SystemColors.WindowTextColor;
+                body = window;
+                edge = divider = text;
+                ink = sub = label = glyph = cool = warm = hot = text;
+                pillInk = SystemColors.HighlightTextColor;
+                shadow = Colors.Transparent;
+                res["BarPillBrush"] = Freeze(SystemColors.HighlightColor);
+                shadowOn = false;
+            }
+            else if (light)
+            {
+                body = Color.FromArgb(89, 242, 242, 244);
+                edge = divider = Color.FromArgb(65, 0, 0, 0);
+                ink = Color.FromArgb(255, 24, 26, 30);
+                sub = Color.FromArgb(255, 36, 39, 43);
+                label = Color.FromArgb(255, 53, 56, 62);
+                glyph = Color.FromArgb(255, 49, 57, 61);
+                cool = Color.FromArgb(255, 20, 112, 84);
+                warm = Color.FromArgb(255, 143, 77, 0);
+                hot = Color.FromArgb(255, 170, 29, 29);
+                pillInk = Color.FromArgb(255, 22, 23, 25);
+                shadow = Colors.White;
+                res["BarPillBrush"] = res["Accent"];
+            }
+            else
+            {
+                body = Color.FromArgb(89, 23, 25, 28);
+                edge = divider = Color.FromArgb(40, 255, 255, 255);
+                ink = Color.FromArgb(255, 245, 245, 247);
+                sub = Color.FromArgb(255, 236, 236, 239);
+                label = Color.FromArgb(255, 225, 225, 230);
+                glyph = Color.FromArgb(255, 222, 228, 233);
+                cool = Color.FromArgb(255, 157, 239, 209);
+                warm = Color.FromArgb(255, 255, 196, 110);
+                hot = Color.FromArgb(255, 255, 130, 125);
+                pillInk = Color.FromArgb(255, 22, 23, 25);
+                shadow = Colors.Black;
+                res["BarPillBrush"] = res["Accent"];
+            }
+            res["BarBodyBrush"] = Freeze(body);
+            res["BarEdgeBrush"] = Freeze(edge);
+            res["BarDividerBrush"] = Freeze(divider);
+            res["BarInkBrush"] = Freeze(ink);
+            res["BarSubBrush"] = Freeze(sub);
+            res["BarLabelBrush"] = Freeze(label);
+            res["BarGlyphBrush"] = Freeze(glyph);
+            res["BarCoolBrush"] = Freeze(cool);
+            res["BarWarmBrush"] = Freeze(warm);
+            res["BarHotBrush"] = Freeze(hot);
+            res["BarPillInkBrush"] = Freeze(pillInk);
+            var effect = new DropShadowEffect
+            {
+                Color = shadow, BlurRadius = shadowOn ? 2.5 : 0, ShadowDepth = shadowOn ? 1 : 0,
+                Direction = 270, Opacity = shadowOn ? (light ? 0.9 : 0.78) : 0, RenderingBias = RenderingBias.Performance
+            };
+            effect.Freeze();
+            res["BarShadowEffect"] = effect;
+            StyleTray(light, contrast);
+        }
+
+        private void StyleTray(bool light, bool contrast)
+        {
+            if (contrast)
+            {
+                menu.RenderMode = Forms.ToolStripRenderMode.System;
+                menu.BackColor = System.Drawing.SystemColors.Menu;
+                menu.ForeColor = System.Drawing.SystemColors.MenuText;
+            }
+            else
+            {
+                menu.Renderer = new Forms.ToolStripProfessionalRenderer(new TrayColors(light));
+                menu.BackColor = light ? Ink.FromArgb(242, 242, 244) : Ink.FromArgb(27, 28, 31);
+                menu.ForeColor = light ? Ink.FromArgb(24, 26, 30) : Ink.WhiteSmoke;
             }
         }
 
-        private void Report(string text, bool error)
+        private void UpdateTray()
         {
-            var status = Control<TextBlock>("StatusText");
-            status.Text = text;
-            status.ToolTip = text;
-            status.Foreground = error ? new SolidColorBrush(Color.FromRgb(247, 170, 150)) : (Brush)Window.FindResource("Muted");
+            if (Exiting) return;
+            bool stats = !Hidden && Current.Get(Kind.ScreenStats).Visible;
+            string tip;
+            if (Hidden) tip = "ghost|D\nWidgets hidden";
+            else if (!stats) tip = "ghost|D";
+            else if (Current.Mode == View.Music) tip = "ghost|D\nMusic mode";
+            else
+            {
+                tip = Data.MemoryTip;
+                if (tip.Length > 63) tip = "ghost|D\nRAM: " + Data.Ram;
+            }
+            if (tip.Length > 63) tip = tip.Substring(0, 63);
+            if (tray.Text != tip) tray.Text = tip;
         }
 
-        private Skin SelectedSkin { get { return skinList.SelectedItem as Skin; } }
-        private Layout SelectedLayout { get { return layoutList.SelectedItem as Layout; } }
-
-        private void SetText(string name, string text)
+        private void ToggleTrayMusic()
         {
-            Control<TextBlock>(name).Text = text;
+            var tile = Current.Get(Kind.ScreenStats);
+            if (!Hidden && tile.Visible && Current.Mode == View.Music)
+            {
+                SetMode(returnMode == View.Music ? View.Bar : returnMode);
+                return;
+            }
+            if (Current.Mode != View.Music) returnMode = Current.Mode;
+            tile.Visible = true;
+            Hidden = false;
+            Selected = Kind.ScreenStats;
+            SetMode(View.Music);
         }
 
-        private T Control<T>(string name) where T : FrameworkElement
+        private void Render()
         {
-            return (T)Window.FindName(name);
+            if (appliedInk != Current.Ink)
+            {
+                var accent = BrushOf(Desk.Colors[Current.Ink]);
+                Application.Current.Resources["Accent"] = accent;
+                if (!highContrast) Application.Current.Resources["BarPillBrush"] = accent;
+                appliedInk = Current.Ink;
+                if (barOptions != null && barOptions.Look == 2) RefreshDesktopBars(true);
+            }
+            foreach (var window in windows) window.Update();
+            ConfigureSkins();
+            UpdateTray();
+            Get<TextBlock>("CountText").Text = Hidden ? "Hidden" : Current.Count + " visible";
+            Get<Button>("HideAll").Content = Hidden ? "Show widgets" : "Hide widgets";
+            Get<Border>("Empty").Visibility = Hidden || Current.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ((TextBlock)Get<Border>("Empty").Child).Text = Hidden ? "Widgets hidden" : "Switch on a widget to place it here.";
+            Get<CheckBox>("Snap").IsChecked = Snap;
+            Get<TextBlock>("ColorName").Text = colorNames[Current.Ink];
+            for (int i = 0; i < dots.Count; i++)
+                dots[i].BorderBrush = i == Current.Ink ? Brushes.White : Brushes.Transparent;
+            foreach (var tile in Current.Tiles) UpdateRow(tile);
+            if (Taskbar.MatchAccent)
+            {
+                string hex = AccentHex();
+                if (!String.Equals(hex, Taskbar.Tint, StringComparison.OrdinalIgnoreCase))
+                {
+                    Taskbar.Tint = hex;
+                    TaskbarHost.Sync(Taskbar, Previewing);
+                    Changed();
+                }
+            }
+            UpdateTaskbar();
+            Inspector();
+        }
+
+        internal void Select(Kind kind, string skinId = null)
+        {
+            Selected = kind;
+            selectedSkin = skinId;
+            foreach (var widget in windows) widget.Highlight();
+            foreach (var tile in Current.Tiles) UpdateRow(tile);
+            Inspector();
+        }
+
+        internal void Guides(Rect? bounds)
+        {
+            bool moving = bounds.HasValue;
+            Rect box = bounds.GetValueOrDefault();
+            Show("CentreX", moving && Math.Abs(box.Left + box.Width / 2 - Area.Left - Area.Width / 2) < 1);
+            Show("CentreY", moving && Math.Abs(box.Top + box.Height / 2 - Area.Top - Area.Height / 2) < 1);
+            Get<TextBlock>("MoveHint").Text = moving
+                ? String.Format("X  {0:0}     Y  {1:0} px", (box.Left - Area.Left) * Dpi, (box.Top - Area.Top) * Dpi)
+                : "Drag here or on your desktop";
+        }
+
+        internal void Edit(Kind kind, string skinId = null)
+        {
+            Open();
+            ShowLayouts(false);
+            Select(kind, skinId);
+        }
+
+        internal void Toggle(Kind kind, bool enabled, string skinId = null)
+        {
+            if (enabled && kind == Kind.Skin && !LoadSkin(Skin(skinId))) enabled = false;
+            Current.Get(kind, skinId).Visible = enabled;
+            if (enabled) Hidden = false;
+            Selected = kind;
+            selectedSkin = skinId;
+            Commit();
+        }
+
+        private void HideWidgets()
+        {
+            Hidden = !Hidden;
+            Render();
+            Status(Hidden ? "Widgets hidden until you show them again." : "Desktop restored.");
+        }
+
+        private void SetMode(View mode)
+        {
+            if (Current.Mode != View.Music && mode == View.Music) returnMode = Current.Mode;
+            var tile = Current.Get(Kind.ScreenStats);
+            if (!tile.Locked && mode == View.Card && Current.Mode != View.Card)
+            {
+                tile.X = .96; tile.Y = .49; tile.Pinned = false;
+            }
+            if (!tile.Locked && mode != View.Card && Current.Mode == View.Card)
+            {
+                tile.X = .5; tile.Y = .014; tile.Pinned = true;
+            }
+            Current.Mode = mode;
+            Commit();
+        }
+
+        private void TabChecked(object sender, RoutedEventArgs e)
+        {
+            var tab = e.Source as RadioButton;
+            if (tab == null || tab.Tag == null) return;
+            switch (tab.Tag.ToString())
+            {
+                case "widgets": ShowLayouts(false); break;
+                case "layouts": ShowLayouts(true); break;
+                case "taskbar": ShowTaskbar(true); break;
+                case "wallpapers": ShowWallpaper(); break;
+                case "bar-dock": ShowBarDock(); break;
+            }
+        }
+
+        private void Click(object sender, RoutedEventArgs e)
+        {
+            var button = e.Source as ButtonBase;
+            if (button == null || button.Tag == null) return;
+            var tile = SelectedTile;
+            switch (button.Tag.ToString())
+            {
+                case "min": SystemCommands.MinimizeWindow(Window); return;
+                case "max":
+                    if (Window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(Window);
+                    else SystemCommands.MaximizeWindow(Window);
+                    return;
+                case "close": Window.Close(); return;
+                case "quit": Quit(); return;
+                case "hide": HideWidgets(); return;
+                case "widgets": ShowLayouts(false); return;
+                case "layouts": ShowLayouts(true); return;
+                case "tb-swatch":
+                    Taskbar.Tint = button.CommandParameter.ToString();
+                    Taskbar.MatchAccent = false;
+                    ApplyTaskbar(true);
+                    return;
+                case "tb-rule-mode":
+                    CycleRule(button.CommandParameter.ToString());
+                    ApplyTaskbar(true);
+                    return;
+                case "tb-preview": StartPreview(); return;
+                case "save": NameLayout(); return;
+                case "confirm": SaveLayout(); return;
+                case "cancel": Get<Border>("NamePanel").Visibility = Visibility.Collapsed; return;
+                case "export": Export(); return;
+                case "import": Import(); return;
+                case "reload-skin": ReloadSkin(); return;
+                case "remove-skin": RemoveSkin(); return;
+                case "undo": UndoLayout(); return;
+                case "mode": SetMode((View)Enum.Parse(typeof(View), button.Name)); return;
+                case "smaller": tile.Scale = Math.Max(75, tile.Scale - 5); break;
+                case "larger": tile.Scale = Math.Min(150, tile.Scale + 5); break;
+                case "pin": tile.Pinned = ((CheckBox)button).IsChecked == true; break;
+                case "lock": tile.Locked = ((CheckBox)button).IsChecked == true; break;
+                case "snap": profile.Snap = ((CheckBox)button).IsChecked == true; break;
+                case "twelve": Current.TwelveHour = ((CheckBox)button).IsChecked == true; break;
+                case "pass": Current.ClickThrough = ((CheckBox)button).IsChecked == true; break;
+                case "reset":
+                    var original = Selected == Kind.Skin ? Skin(tile.SkinId).Placement(0) : Desk.Preset(0).Get(Selected);
+                    bool card = Selected == Kind.ScreenStats && Current.Mode == View.Card;
+                    tile.X = card ? .96 : original.X;
+                    tile.Y = card ? .49 : original.Y;
+                    tile.Scale = 100;
+                    break;
+                default: Data.Act(button.Tag.ToString()); return;
+            }
+            Commit();
+        }
+
+        private void Keys(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) NameLayout();
+            else if (e.Key == Key.Enter && Get<TextBox>("LayoutName").IsKeyboardFocused) SaveLayout();
+            else if (e.Key == Key.Escape && Get<Border>("NamePanel").IsVisible) Get<Border>("NamePanel").Visibility = Visibility.Collapsed;
+            else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && !(e.OriginalSource is TextBox))
+            {
+                int step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? 10 : 1;
+                var selected = windows.First(w => w.Key == SelectedTile.Key);
+                switch (e.Key)
+                {
+                    case Key.Left: selected.Nudge(-step, 0); break;
+                    case Key.Right: selected.Nudge(step, 0); break;
+                    case Key.Up: selected.Nudge(0, -step); break;
+                    case Key.Down: selected.Nudge(0, step); break;
+                    default: return;
+                }
+            }
+            else return;
+            e.Handled = true;
+        }
+
+        private void Commit()
+        {
+            Render();
+            Changed();
+        }
+
+        internal void Changed()
+        {
+            dirty = true;
+            write.Stop();
+            write.Start();
+        }
+
+        private void Save()
+        {
+            SaveBars();
+            if (!dirty) return;
+            try
+            {
+                Files.Write(settings, profile);
+                dirty = false;
+                Status(settings == Files.Settings ? "Desktop saved locally." : "Saved to " + settings);
+            }
+            catch (Exception error) { Status("Could not save: " + error.GetBaseException().Message); }
+        }
+
+        private void Quit()
+        {
+            Exiting = true;
+            Application.Current.Shutdown();
+        }
+
+        public void Dispose()
+        {
+            Exiting = true;
+            clock.Stop();
+            write.Stop();
+            CloseBars();
+            CloseSkins();
+            CloseWallpaper();
+            TaskbarHost.Shutdown();
+            SystemEvents.DisplaySettingsChanged -= DisplayChanged;
+            SystemEvents.UserPreferenceChanged -= PreferenceChanged;
+            Save();
+            tray.Visible = false;
+            tray.Dispose();
+            menu.Dispose();
+            icon.Dispose();
+            Data.Dispose();
         }
     }
 }

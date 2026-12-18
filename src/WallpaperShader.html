@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>html,body,canvas{margin:0;width:100%;height:100%;display:block;background:#000}</style>
+<canvas></canvas>
+<script>
+(() => {
+  const canvas = document.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { antialias: false });
+  if (!gl) { window.ghostShaderError = 'WebGL 2 is unavailable'; return; }
+
+  const header = `#version 300 es
+precision highp float;
+uniform vec3 iResolution;
+uniform float iTime;
+uniform int iFrame;
+uniform vec4 iMouse;
+uniform float ghostAudio;
+out vec4 ghostPixel;
+`;
+  const program = gl.createProgram();
+  function attach(kind, code) {
+    const shader = gl.createShader(kind);
+    gl.shaderSource(shader, code);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+    gl.deleteShader(shader);
+  }
+  try {
+    const user = new TextDecoder().decode(Uint8Array.from(atob('SHADER_PAYLOAD'), c => c.charCodeAt(0)));
+    attach(gl.VERTEX_SHADER, `#version 300 es
+void main(){
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`);
+    attach(gl.FRAGMENT_SHADER, header + '\n' + user + '\nvoid main(){mainImage(ghostPixel, gl_FragCoord.xy);}');
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+  } catch (error) { window.ghostShaderError = error.message; return; }
+
+  const resolution = gl.getUniformLocation(program, 'iResolution');
+  const time = gl.getUniformLocation(program, 'iTime');
+  const index = gl.getUniformLocation(program, 'iFrame');
+  const mouse = gl.getUniformLocation(program, 'iMouse');
+  const audio = gl.getUniformLocation(program, 'ghostAudio');
+  let last, frame = 0, elapsed = 0, stamp = 0, ticket = 0, x = .5, y = .5, down = false, sound = 0;
+  let paused = true;
+  function draw(now) {
+    if (last !== undefined) elapsed += Math.min(now - last, 100);
+    last = now;
+    if (now - stamp >= 32 || frame === 0) {
+      const scale = Math.min(devicePixelRatio, 1920 / Math.max(1, canvas.clientWidth), 1080 / Math.max(1, canvas.clientHeight));
+      const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+      const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+      gl.viewport(0, 0, width, height);
+      gl.uniform3f(resolution, width, height, 1);
+      gl.uniform1f(time, elapsed / 1000);
+      gl.uniform1i(index, frame++);
+      gl.uniform4f(mouse, x * width, (1 - y) * height, down ? x * width : 0, down ? (1 - y) * height : 0);
+      gl.uniform1f(audio, sound);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      stamp = now;
+    }
+    if (!paused) ticket = requestAnimationFrame(draw);
+  }
+  addEventListener('ghostd:playback', ({detail}) => {
+    if (paused === detail.paused) return;
+    paused = detail.paused;
+    last = undefined;
+    cancelAnimationFrame(ticket);
+    if (!paused) ticket = requestAnimationFrame(draw);
+  });
+  addEventListener('ghostd:readings', ({detail}) => { sound = detail.sound; });
+  addEventListener('ghostd:pointer', ({detail}) => { ({x, y, down} = detail); });
+  canvas.addEventListener('pointermove', event => { x = event.offsetX / canvas.clientWidth; y = event.offsetY / canvas.clientHeight; down = (event.buttons & 1) !== 0; });
+  draw(performance.now());
+})();
+</script>

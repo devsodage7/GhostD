@@ -7,3 +7,12 @@ obj/
 .secrets/
 node_modules/
 *.user
+*.pdb
+src/native/*.lib
+src/native/*.exp
+src/native/*.obj
+src/native/GhostDTaskbar.dll
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

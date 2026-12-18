@@ -1,46 +1,78 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows;
 using System.Windows.Markup;
 
 [assembly: AssemblyTitle("ghost|D")]
 [assembly: AssemblyProduct("ghost|D")]
-[assembly: AssemblyDescription("Desktop workspace for Rainmeter")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyCompany("Devraj Sodage")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Devraj Arun Sodage")]
+[assembly: AssemblyDescription("Desktop widgets, wallpapers and taskbar styling")]
+[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace GhostD
 {
     internal static class App
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
-            try
+            WallpaperWebFiles.Register();
+            if (args.Length == 1 && (args[0] == "--saver" || args[0].Equals("/s", StringComparison.OrdinalIgnoreCase)))
             {
-                var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-                var studio = new Studio();
-                app.Run(studio.Window);
+                WallpaperSaver.Run(new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown });
+                return;
             }
-            catch (Exception error)
+            bool command = args.Length > 1 && args[0] == "--wallpaper";
+            bool first;
+            using (var wake = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\GhostD.Studio", out first))
             {
-                MessageBox.Show(error.GetBaseException().Message, "ghost|D could not open",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                if (!first)
+                {
+                    if (command) Environment.ExitCode = WallpaperCommands.Send(args) ? 0 : 1;
+                    else wake.Set();
+                    return;
+                }
+                try
+                {
+                    var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                    app.Resources = Read<ResourceDictionary>("Faces.xaml");
+                    using (var studio = new Studio())
+                    using (var commands = new WallpaperCommands(app.Dispatcher, studio.RunWallpaperCommand))
+                    {
+                        var listener = ThreadPool.RegisterWaitForSingleObject(wake, delegate
+                        {
+                            app.Dispatcher.BeginInvoke(new Action(studio.Open));
+                        }, null, Timeout.Infinite, false);
+                        try
+                        {
+                            studio.Open();
+                            if (command) app.Dispatcher.BeginInvoke(new Action(async delegate
+                            {
+                                Environment.ExitCode = await studio.RunWallpaperCommand(args) ? 0 : 1;
+                            }));
+                            app.Run();
+                        }
+                        finally { listener.Unregister(null); }
+                    }
+                }
+                catch (Exception error)
+                {
+                    MessageBox.Show(error.GetBaseException().Message, "ghost|D", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
 
-        internal static Stream Resource(string name)
+        internal static T Read<T>(string name)
         {
-            var stream = typeof(App).Assembly.GetManifestResourceStream("GhostD." + name);
-            if (stream == null) throw new InvalidOperationException("Missing app resource: " + name);
-            return stream;
-        }
-
-        internal static Window LoadWindow()
-        {
-            using (var xaml = Resource("Studio.xaml"))
+            using (Stream stream = typeof(App).Assembly.GetManifestResourceStream("GhostD." + name))
             {
-                return (Window)XamlReader.Load(xaml);
+                if (stream == null) throw new FileNotFoundException("Missing view: " + name);
+                return (T)XamlReader.Load(stream);
             }
         }
     }

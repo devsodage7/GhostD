@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/devsodage7/GhostD/security/advisories/new
+    about: Report an exploitable bug privately. Do not open a public issue.
+  - name: Questions and setup help
+    url: https://github.com/devsodage7/GhostD/discussions
+    about: Ask for help or share a desktop setup.

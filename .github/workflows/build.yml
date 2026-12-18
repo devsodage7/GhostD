@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Build portable executable
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Build.ps1 -OutputFolder dist
+
+      - name: Write checksum
+        shell: powershell
+        run: |
+          $hash = (Get-FileHash -LiteralPath .\dist\GhostD.exe -Algorithm SHA256).Hash
+          "$hash  GhostD.exe" | Set-Content -LiteralPath .\dist\GhostD.sha256 -Encoding ASCII
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: GhostD-win-x64
+          path: |
+            dist/GhostD.exe
+            dist/GhostD.sha256
+          if-no-files-found: error

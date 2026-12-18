@@ -1,0 +1,589 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Accent" Color="#FFB574"/>
+    <SolidColorBrush x:Key="Paper" Color="#F5F3EC"/>
+    <SolidColorBrush x:Key="Quiet" Color="#ABAFAF"/>
+    <!-- ScreenStats bar colours. The studio replaces these live from Windows' theme. -->
+    <SolidColorBrush x:Key="BarBodyBrush" Color="#5917191C"/>
+    <SolidColorBrush x:Key="BarEdgeBrush" Color="#28FFFFFF"/>
+    <SolidColorBrush x:Key="BarDividerBrush" Color="#20FFFFFF"/>
+    <SolidColorBrush x:Key="BarInkBrush" Color="#F5F5F7"/>
+    <SolidColorBrush x:Key="BarSubBrush" Color="#ECECEF"/>
+    <SolidColorBrush x:Key="BarLabelBrush" Color="#E1E1E6"/>
+    <SolidColorBrush x:Key="BarGlyphBrush" Color="#DEE4E9"/>
+    <SolidColorBrush x:Key="BarCoolBrush" Color="#9DEFD1"/>
+    <SolidColorBrush x:Key="BarWarmBrush" Color="#FFC46E"/>
+    <SolidColorBrush x:Key="BarHotBrush" Color="#FF827D"/>
+    <SolidColorBrush x:Key="BarPillBrush" Color="#FFB574"/>
+    <SolidColorBrush x:Key="BarPillInkBrush" Color="#161719"/>
+    <DropShadowEffect x:Key="BarShadowEffect" Color="#FF000000" BlurRadius="2.5" ShadowDepth="1" Direction="270" Opacity="0.82" RenderingBias="Performance"/>
+
+    <Geometry x:Key="ScreenStatsGlyph">M2,12 H6 L9,4 14,20 17,12 H22</Geometry>
+    <Geometry x:Key="SkinGlyph">M2,8 L12,3 22,8 12,13 Z M2,12 L12,17 22,12 M2,16 L12,21 22,16</Geometry>
+    <Geometry x:Key="WaveGlyph">M1,12 H5 L8,4 L13,20 L16,12 H23</Geometry>
+    <Geometry x:Key="CpuGlyph">M7,7 H17 V17 H7 Z M10,10 H14 V14 H10 Z M9,3 V7 M15,3 V7 M9,17 V21 M15,17 V21 M3,9 H7 M3,15 H7 M17,9 H21 M17,15 H21</Geometry>
+    <Geometry x:Key="GpuGlyph">M2,7 H22 V17 H2 Z M7,12 A3,3 0 1 1 13,12 A3,3 0 1 1 7,12 M15,10 H19 M15,14 H19</Geometry>
+    <Geometry x:Key="RamGlyph">M2,8 H22 V15 H2 Z M6,15 V18 M10,15 V18 M14,15 V18 M18,15 V18</Geometry>
+    <Geometry x:Key="TideGlyph">M12,2 A10,10 0 1 1 11.99,2 M12,6 V12 L16,14</Geometry>
+    <Geometry x:Key="PulseGlyph">M3,4 H21 V17 H3 Z M12,17 V21 M7,21 H17 M7,13 V10 M12,13 V7 M17,13 V11</Geometry>
+    <Geometry x:Key="FocusGlyph">M12,6 A8,8 0 1 1 11.99,6 M9,2 H15 M12,2 V6 M18,8 L20,6 M12,14 L15,10</Geometry>
+    <Geometry x:Key="MusicGlyph">M3,13 V11 A9,9 0 0 1 21,11 V13 M3,13 Q3,11 5,11 H8 V20 H5 Q3,20 3,18 Z M21,13 Q21,11 19,11 H16 V20 H19 Q21,20 21,18 Z</Geometry>
+    <Geometry x:Key="PreviousGlyph">M5,5 H7 V19 H5 Z M18,5 L8,12 L18,19 Z</Geometry>
+    <Geometry x:Key="NextGlyph">M17,5 H19 V19 H17 Z M6,5 L16,12 L6,19 Z</Geometry>
+    <Geometry x:Key="PlayGlyph">M8,5 L19,12 L8,19 Z</Geometry>
+    <Geometry x:Key="PauseGlyph">M8,5 H11 V19 H8 Z M15,5 H18 V19 H15 Z</Geometry>
+
+    <Style x:Key="BarText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarInkBrush}"/>
+        <Setter Property="Effect" Value="{DynamicResource BarShadowEffect}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarValue" TargetType="TextBlock" BasedOn="{StaticResource BarText}">
+        <Setter Property="FontSize" Value="13.25"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarInkBrush}"/>
+    </Style>
+    <Style x:Key="BarClock" TargetType="TextBlock" BasedOn="{StaticResource BarValue}">
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style x:Key="BarLabel" TargetType="TextBlock" BasedOn="{StaticResource BarText}">
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarLabelBrush}"/>
+    </Style>
+    <Style x:Key="BarSection" TargetType="TextBlock" BasedOn="{StaticResource BarLabel}">
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarInkBrush}"/>
+    </Style>
+    <Style x:Key="BarDate" TargetType="TextBlock" BasedOn="{StaticResource BarLabel}">
+        <Setter Property="FontSize" Value="10"/>
+    </Style>
+    <Style x:Key="BarPeriod" TargetType="TextBlock" BasedOn="{StaticResource BarText}">
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarSubBrush}"/>
+    </Style>
+    <Style x:Key="BarSmall" TargetType="TextBlock" BasedOn="{StaticResource BarLabel}">
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="FontSize" Value="11"/>
+    </Style>
+    <Style x:Key="BarPillValue" TargetType="TextBlock" BasedOn="{StaticResource BarText}">
+        <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style x:Key="BarIcon" TargetType="Path">
+        <Setter Property="Width" Value="13"/>
+        <Setter Property="Height" Value="13"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Stroke" Value="{DynamicResource BarGlyphBrush}"/>
+        <Setter Property="StrokeThickness" Value="1.45"/>
+        <Setter Property="Effect" Value="{DynamicResource BarShadowEffect}"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="BarRamIcon" TargetType="Path" BasedOn="{StaticResource BarIcon}">
+        <Setter Property="Stroke" Value="{DynamicResource BarCoolBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Ram}" Value="—">
+                <Setter Property="Stroke" Value="{DynamicResource BarGlyphBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding RamHigh}" Value="True">
+                <Setter Property="Stroke" Value="{DynamicResource BarWarmBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="BarTemp" TargetType="TextBlock" BasedOn="{StaticResource BarValue}">
+        <Setter Property="FontSize" Value="12.25"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarSubBrush}"/>
+    </Style>
+    <Style x:Key="CpuTempText" TargetType="TextBlock" BasedOn="{StaticResource BarTemp}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding CpuTempLevel}" Value="0">
+                <Setter Property="Foreground" Value="{DynamicResource BarCoolBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CpuTempLevel}" Value="1">
+                <Setter Property="Foreground" Value="{DynamicResource BarWarmBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CpuTempLevel}" Value="2">
+                <Setter Property="Foreground" Value="{DynamicResource BarHotBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="GpuTempText" TargetType="TextBlock" BasedOn="{StaticResource BarTemp}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding GpuTempLevel}" Value="0">
+                <Setter Property="Foreground" Value="{DynamicResource BarCoolBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding GpuTempLevel}" Value="1">
+                <Setter Property="Foreground" Value="{DynamicResource BarWarmBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding GpuTempLevel}" Value="2">
+                <Setter Property="Foreground" Value="{DynamicResource BarHotBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="CpuPeakText" TargetType="TextBlock" BasedOn="{StaticResource BarValue}">
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarSubBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding CpuPeakLevel}" Value="0">
+                <Setter Property="Foreground" Value="{DynamicResource BarCoolBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CpuPeakLevel}" Value="1">
+                <Setter Property="Foreground" Value="{DynamicResource BarWarmBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CpuPeakLevel}" Value="2">
+                <Setter Property="Foreground" Value="{DynamicResource BarHotBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="GpuPeakText" TargetType="TextBlock" BasedOn="{StaticResource BarValue}">
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource BarSubBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding GpuPeakLevel}" Value="0">
+                <Setter Property="Foreground" Value="{DynamicResource BarCoolBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding GpuPeakLevel}" Value="1">
+                <Setter Property="Foreground" Value="{DynamicResource BarWarmBrush}"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding GpuPeakLevel}" Value="2">
+                <Setter Property="Foreground" Value="{DynamicResource BarHotBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="BarTransport" TargetType="Button">
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource BarDividerBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Plate" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1" CornerRadius="8">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource BarInkBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter Property="Opacity" Value="0.65"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.32"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="BarTransportMain" TargetType="Button" BasedOn="{StaticResource BarTransport}">
+        <Setter Property="Background" Value="{DynamicResource BarPillBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+
+    <Style x:Key="Face" TargetType="Border">
+        <Setter Property="Width" Value="302"/>
+        <Setter Property="Height" Value="160"/>
+        <Setter Property="Padding" Value="20,16"/>
+        <Setter Property="Background" Value="#F217191C"/>
+        <Setter Property="BorderBrush" Value="#365E6267"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="22"/>
+        <Setter Property="TextElement.FontFamily" Value="Segoe UI Variable Text, Segoe UI"/>
+        <Setter Property="TextElement.FontSize" Value="14"/>
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Paper}"/>
+    </Style>
+    <Style x:Key="Stamp" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Digits" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="52"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    </Style>
+    <Style x:Key="LineIcon" TargetType="Path">
+        <Setter Property="Width" Value="19"/>
+        <Setter Property="Height" Value="19"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="Stroke" Value="{DynamicResource Accent}"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeThickness" Value="1.7"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Chip" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+        <Setter Property="Background" Value="#303337"/>
+        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Plate" Background="{TemplateBinding Background}" CornerRadius="9"
+                            BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Plate" Property="BorderBrush" Value="White"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.72"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.42"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <DataTemplate x:Key="Tide">
+        <Border Style="{StaticResource Face}">
+            <Grid>
+                <Grid VerticalAlignment="Top">
+                    <TextBlock Style="{StaticResource Stamp}" Text="{Binding Day}"/>
+                    <TextBlock HorizontalAlignment="Right" Foreground="{StaticResource Quiet}" Text="{Binding Date}"/>
+                </Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TideTime}" Style="{StaticResource Digits}" FontSize="66"/>
+                    <TextBlock Text="{Binding Period}" Style="{StaticResource Stamp}" Margin="8,24,0,0"/>
+                </StackPanel>
+                <Grid Height="11" VerticalAlignment="Bottom">
+                    <Border Height="3" Background="#3B3C3E" CornerRadius="2"/>
+                    <Border Width="{Binding DayProgress}" Height="3" HorizontalAlignment="Left" Background="{DynamicResource Accent}" CornerRadius="2"/>
+                    <Canvas><Ellipse Canvas.Left="{Binding DayProgress}" Margin="-5,0,0,0" Width="10" Height="10" Fill="{DynamicResource Accent}"/></Canvas>
+                </Grid>
+            </Grid>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="Pulse">
+        <Border Style="{StaticResource Face}">
+            <StackPanel>
+                <DockPanel>
+                    <Path DockPanel.Dock="Right" Style="{StaticResource LineIcon}" Data="{StaticResource ScreenStatsGlyph}"/>
+                    <TextBlock Style="{StaticResource Stamp}" Text="SYSTEM PULSE"/>
+                </DockPanel>
+                <Grid Margin="0,14,0,7">
+                    <TextBlock Text="Processor"/>
+                    <TextBlock Text="{Binding Cpu}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Height="6">
+                    <Border Background="#383B3E" CornerRadius="3"/>
+                    <Border Background="{DynamicResource Accent}" Width="{Binding CpuWidth}" HorizontalAlignment="Left" CornerRadius="3"/>
+                </Grid>
+                <Grid Margin="0,14,0,7">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Memory"/>
+                        <TextBlock Text="{Binding Used}" Foreground="{StaticResource Quiet}" Margin="9,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Ram}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                </Grid>
+                <Grid Height="6">
+                    <Border Background="#383B3E" CornerRadius="3"/>
+                    <Border Background="#A6C7D0" Width="{Binding RamWidth}" HorizontalAlignment="Left" CornerRadius="3"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="Card">
+        <Border Style="{StaticResource Face}" Height="207">
+            <StackPanel>
+                <DockPanel>
+                    <Path Style="{StaticResource LineIcon}" Data="{StaticResource ScreenStatsGlyph}" Margin="0,0,8,0"/>
+                    <TextBlock Style="{StaticResource Stamp}" Text="SCREENSTATS"/>
+                    <TextBlock Text="{Binding Time}" HorizontalAlignment="Right" Foreground="{StaticResource Quiet}"/>
+                </DockPanel>
+                <Grid Height="76">
+                    <TextBlock Style="{StaticResource Digits}" Text="{Binding Fps}"/>
+                    <TextBlock Style="{StaticResource Stamp}" Text="SCREEN FPS" HorizontalAlignment="Right"/>
+                </Grid>
+                <Border Height="1" Background="#36393C" Margin="0,0,0,11"/>
+                <UniformGrid Columns="3" ToolTip="{Binding Peaks}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Stamp}" Text="CPU"/>
+                        <TextBlock Style="{StaticResource Digits}" FontSize="21" Text="{Binding Cpu}"/>
+                        <TextBlock Foreground="{Binding CpuHeat}" Text="{Binding CpuTemp}"/>
+                    </StackPanel>
+                    <StackPanel Margin="8,0,0,0">
+                        <TextBlock Style="{StaticResource Stamp}" Text="GPU"/>
+                        <TextBlock Style="{StaticResource Digits}" FontSize="21" Text="{Binding Gpu}"/>
+                        <TextBlock Foreground="{Binding GpuHeat}" Text="{Binding GpuTemp}"/>
+                    </StackPanel>
+                    <StackPanel Margin="15,0,0,0">
+                        <TextBlock Style="{StaticResource Stamp}" Text="RAM"/>
+                        <TextBlock Style="{StaticResource Digits}" FontSize="21" Text="{Binding Ram}"/>
+                        <TextBlock Foreground="{StaticResource Quiet}" Text="{Binding Used}"/>
+                    </StackPanel>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="Focus">
+        <Border Style="{StaticResource Face}">
+            <Grid>
+                <TextBlock Style="{StaticResource Stamp}" Text="FOCUS  /  25 MIN" VerticalAlignment="Top"/>
+                <TextBlock Text="{Binding Remaining}" Style="{StaticResource Digits}" VerticalAlignment="Center" FontSize="49"/>
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Width="83">
+                    <Button Tag="timer" Content="{Binding FocusAction}" Background="{DynamicResource Accent}" Foreground="#16181A" Style="{StaticResource Chip}"/>
+                    <Button Tag="reset-timer" Content="Reset" Margin="0,5,0,0" Style="{StaticResource Chip}"/>
+                </StackPanel>
+                <Grid Height="5" VerticalAlignment="Bottom">
+                    <Border Background="#383B3E" CornerRadius="3"/>
+                    <Border Background="{DynamicResource Accent}" Width="{Binding FocusWidth}" HorizontalAlignment="Left" CornerRadius="3"/>
+                </Grid>
+            </Grid>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="Music">
+        <Border Style="{StaticResource Face}">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Path Data="{StaticResource MusicGlyph}" Style="{StaticResource LineIcon}" Width="15" Margin="0,0,8,0"/>
+                    <TextBlock Text="NOW PLAYING" Style="{StaticResource Stamp}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Song}" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" FontWeight="SemiBold" FontSize="18"/>
+                <TextBlock Text="{Binding Artist}" Foreground="{StaticResource Quiet}" TextTrimming="CharacterEllipsis"/>
+                <UniformGrid Columns="3" Margin="0,14,0,0">
+                    <Button Tag="previous" Content="Previous" IsEnabled="{Binding CanPrevious}" Style="{StaticResource Chip}"/>
+                    <Button Tag="toggle" Content="{Binding Playback}" IsEnabled="{Binding CanPlay}" Style="{StaticResource Chip}" Margin="5,0"/>
+                    <Button Tag="next" Content="Next" IsEnabled="{Binding CanNext}" Style="{StaticResource Chip}"/>
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- Both performance bars use the same fixed reading columns. -->
+    <Style x:Key="BarDivider" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource BarDividerBrush}"/>
+        <Setter Property="BorderThickness" Value="1,0,0,0"/>
+        <Setter Property="Height" Value="15"/>
+    </Style>
+    <DataTemplate x:Key="CompactHeader">
+        <Grid Width="260" Height="29">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="92"/>
+                <ColumnDefinition Width="92"/>
+            </Grid.ColumnDefinitions>
+            <Border Margin="2,3" CornerRadius="12" BorderBrush="{DynamicResource BarDividerBrush}" BorderThickness="1">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Path Style="{StaticResource BarIcon}" Data="{StaticResource WaveGlyph}" Stroke="{DynamicResource BarCoolBrush}"/>
+                    <TextBlock Style="{StaticResource BarPillValue}" Text="{Binding Fps}" Width="30" TextAlignment="Right" Margin="1,0,0,0"/>
+                    <TextBlock Style="{StaticResource BarLabel}" Text="FPS" Margin="2,2,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Style="{StaticResource BarDivider}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                <Path Style="{StaticResource BarIcon}" Data="{StaticResource CpuGlyph}"/>
+                <TextBlock Style="{StaticResource BarValue}" Text="{Binding Cpu}" Width="34" Margin="2,0,0,0"/>
+                <TextBlock Style="{StaticResource CpuTempText}" Text="{Binding CpuTemp}" Width="36" TextAlignment="Right"/>
+            </StackPanel>
+            <Border Grid.Column="2" Style="{StaticResource BarDivider}"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="4,0,0,0">
+                <Path Style="{StaticResource BarIcon}" Data="{StaticResource GpuGlyph}"/>
+                <TextBlock Style="{StaticResource BarValue}" Text="{Binding Gpu}" Width="34" Margin="2,0,0,0"/>
+                <TextBlock Style="{StaticResource GpuTempText}" Text="{Binding GpuTemp}" Width="36" TextAlignment="Right"/>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="BarHeader">
+        <Grid Height="29">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="260"/>
+                <ColumnDefinition Width="55"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CompactHeader}"/>
+            <Border Grid.Column="1" Style="{StaticResource BarDivider}"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                <Path Style="{StaticResource BarRamIcon}" Data="{StaticResource RamGlyph}"/>
+                <TextBlock Style="{StaticResource BarValue}" Text="{Binding Ram}" Margin="2,0,0,0"/>
+            </StackPanel>
+            <Border Grid.Column="2" Style="{StaticResource BarDivider}"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,6,0">
+                <TextBlock Style="{StaticResource BarDate}" Text="{Binding DateShort}"/>
+                <TextBlock Style="{StaticResource BarClock}" Text="{Binding BarTime}" Margin="4,0,0,0"/>
+                <TextBlock Style="{StaticResource BarPeriod}" Text="{Binding BarPeriod}" Margin="2,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="BarDetails">
+        <Grid Margin="9,5,9,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="1"/>
+                <ColumnDefinition Width="1.15*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Margin="4,0,12,0">
+                <TextBlock Style="{StaticResource BarSection}" Text="CPU"/>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="20"/><RowDefinition Height="20"/><RowDefinition Height="20"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarLabel}" Text="Load"/>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarValue}" Text="{Binding Cpu}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource BarLabel}" Text="{Binding CpuTempLabel}"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource CpuTempText}" FontSize="12.5" Text="{Binding CpuTemp}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource BarLabel}" Text="Peak"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource CpuPeakText}" Text="{Binding CpuPeak}" HorizontalAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+            <Border Grid.Column="1" Width="1" Background="{DynamicResource BarDividerBrush}" Margin="0,12"/>
+            <StackPanel Grid.Column="2" Margin="16,0,12,0">
+                <TextBlock Style="{StaticResource BarSection}" Text="GPU"/>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="20"/><RowDefinition Height="20"/><RowDefinition Height="20"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarLabel}" Text="Load"/>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarValue}" Text="{Binding Gpu}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource BarLabel}" Text="{Binding GpuTempLabel}"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource GpuTempText}" FontSize="12.5" Text="{Binding GpuTemp}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource BarLabel}" Text="Peak"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource GpuPeakText}" Text="{Binding GpuPeak}" HorizontalAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+            <Border Grid.Column="3" Width="1" Background="{DynamicResource BarDividerBrush}" Margin="0,12"/>
+            <StackPanel Grid.Column="4" Margin="16,0,4,0">
+                <TextBlock Style="{StaticResource BarSection}" Text="MEMORY"/>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="20"/><RowDefinition Height="20"/><RowDefinition Height="20"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarLabel}" Text="Used"/>
+                    <TextBlock Grid.Row="0" Style="{StaticResource BarValue}" Text="{Binding MemoryUsed}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource BarLabel}" Text="Free"/>
+                    <TextBlock Grid.Row="1" Style="{StaticResource BarValue}" Text="{Binding MemoryFree}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource BarLabel}" Text="Total"/>
+                    <TextBlock Grid.Row="2" Style="{StaticResource BarValue}" Text="{Binding MemoryTotal}" HorizontalAlignment="Right"/>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="Bar">
+        <Border Width="408" Height="31" CornerRadius="16" Background="{DynamicResource BarBodyBrush}"
+                BorderBrush="{DynamicResource BarEdgeBrush}" BorderThickness="1">
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BarHeader}"/>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="BarOpen">
+        <Border Width="408" Height="119" CornerRadius="16" Background="{DynamicResource BarBodyBrush}"
+                BorderBrush="{DynamicResource BarEdgeBrush}" BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="29"/><RowDefinition Height="1"/><RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <ContentPresenter Grid.Row="0" Content="{Binding}" ContentTemplate="{StaticResource BarHeader}"/>
+                <Border Grid.Row="1" Height="1" Background="{DynamicResource BarDividerBrush}" Margin="14,0"/>
+                <ContentPresenter Grid.Row="2" Content="{Binding}" ContentTemplate="{StaticResource BarDetails}"/>
+            </Grid>
+        </Border>
+    </DataTemplate>
+
+    <!-- ScreenStats: compact gaming bar -->
+    <DataTemplate x:Key="Compact">
+        <Border Width="264" Height="31" CornerRadius="16" Background="{DynamicResource BarBodyBrush}"
+                BorderBrush="{DynamicResource BarEdgeBrush}" BorderThickness="1">
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource CompactHeader}"/>
+        </Border>
+    </DataTemplate>
+
+    <!-- ScreenStats: music bar -->
+    <DataTemplate x:Key="MusicHeader">
+        <Grid Height="29" Margin="10,0,10,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Path Style="{StaticResource BarIcon}" Data="{StaticResource MusicGlyph}" Stroke="{DynamicResource BarCoolBrush}"/>
+            <TextBlock Grid.Column="1" Style="{StaticResource BarValue}" Text="{Binding SongLine}" Margin="9,0,10,0"
+                       TextTrimming="CharacterEllipsis"/>
+            <TextBlock Grid.Column="2" Style="{StaticResource BarLabel}" Text="{Binding PlaybackLabel}"/>
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="MusicBar">
+        <Border Width="306" Height="31" CornerRadius="16" Background="{DynamicResource BarBodyBrush}"
+                BorderBrush="{DynamicResource BarEdgeBrush}" BorderThickness="1">
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource MusicHeader}"/>
+        </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="MusicBarOpen">
+        <Border Width="306" Height="116" CornerRadius="16" Background="{DynamicResource BarBodyBrush}"
+                BorderBrush="{DynamicResource BarEdgeBrush}" BorderThickness="1">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="29"/><RowDefinition Height="1"/><RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <ContentPresenter Grid.Row="0" Content="{Binding}" ContentTemplate="{StaticResource MusicHeader}"/>
+                <Border Grid.Row="1" Height="1" Background="{DynamicResource BarDividerBrush}" Margin="14,0"/>
+                <Grid Grid.Row="2" Margin="15,5,13,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource BarSection}" Text="NOW PLAYING"/>
+                        <TextBlock Style="{StaticResource BarValue}" Text="{Binding Song}" FontSize="13.5" Margin="0,2,0,0"
+                                   TextWrapping="Wrap" MaxHeight="38" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Style="{StaticResource BarSmall}" Text="{Binding Artist}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <Button Tag="previous" Style="{StaticResource BarTransport}" IsEnabled="{Binding CanPrevious}"
+                                AutomationProperties.Name="Previous track" ToolTip="Previous track">
+                            <Path Data="{StaticResource PreviousGlyph}" Width="10" Height="11" Stretch="Uniform" Fill="{DynamicResource BarGlyphBrush}"/>
+                        </Button>
+                        <Button Tag="toggle" Style="{StaticResource BarTransportMain}" IsEnabled="{Binding CanPlay}"
+                                AutomationProperties.Name="Play or pause" ToolTip="Play or pause" Margin="4,0">
+                            <Grid Width="10" Height="11">
+                                <Path Data="{StaticResource PlayGlyph}" Stretch="Uniform" Fill="{DynamicResource BarPillInkBrush}">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <Path Data="{StaticResource PauseGlyph}" Stretch="Uniform" Fill="{DynamicResource BarPillInkBrush}">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                            </Grid>
+                        </Button>
+                        <Button Tag="next" Style="{StaticResource BarTransport}" IsEnabled="{Binding CanNext}"
+                                AutomationProperties.Name="Next track" ToolTip="Next track">
+                            <Path Data="{StaticResource NextGlyph}" Width="10" Height="11" Stretch="Uniform" Fill="{DynamicResource BarGlyphBrush}"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Border>
+    </DataTemplate>
+</ResourceDictionary>

@@ -1,0 +1,54 @@
+# Security policy
+
+## Supported versions
+
+| Version | Supported |
+| --- | --- |
+| 0.7.x | Yes |
+| Older | No |
+
+Security fixes are shipped in the latest release. There is no long-term
+support branch.
+
+## Reporting a vulnerability
+
+Please do not open a public issue for an exploitable bug.
+
+Use GitHub's private vulnerability reporting:
+
+<https://github.com/devsodage7/GhostD/security/advisories/new>
+
+Include the GhostD version, Windows build, reproduction steps, the affected
+component and the impact you believe it has. A small proof of concept is
+helpful. Do not include real credentials or private user files.
+
+I aim to acknowledge a report within seven days and to publish a fix or a
+mitigation note after the issue has been confirmed. Credit is given in the
+advisory unless you ask to stay anonymous.
+
+## Trust model
+
+ghost|D is a local desktop program, not a service.
+
+- It runs as the signed-in user and does not install a Windows service.
+- Settings and imported content are read from paths the user chooses.
+- Archive imports are checked before files are written.
+- Web wallpapers run inside the installed WebView2 Runtime. A page can make
+  network requests like any browser page; only add sites and local files you
+  trust.
+- Application wallpapers launch a local `.exe` only after an explicit
+  confirmation. The launched process is closed when that wallpaper stops.
+- Taskbar styling is off by default. The native helper is only loaded while
+  the user enables that feature and restores the original taskbar brushes when
+  styling stops or the host exits.
+- There is no telemetry, analytics or automatic update channel.
+
+## Scope
+
+In scope: memory corruption, path traversal during import, unexpected command
+execution, privilege boundary mistakes, insecure WebView2 configuration and
+secrets exposed by the build or release process.
+
+Out of scope: bugs that require the user to run an untrusted executable they
+chose themselves, visual glitches, unsupported Windows builds, and issues in
+third-party runtimes that are not caused by GhostD's configuration.

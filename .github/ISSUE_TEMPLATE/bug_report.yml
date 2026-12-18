@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a crash, a visual defect or a feature that does not work.
+title: "[bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste secrets, personal file paths or private screenshots. For a
+        security issue, use the private link in the issue chooser instead.
+  - type: input
+    id: version
+    attributes:
+      label: GhostD version
+      description: The version shown in the tray menu or the file properties.
+      placeholder: 0.7.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and display scaling
+      placeholder: Windows 11 26H2, 125%, 1920x1080
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the shortest sequence that shows the problem.
+      placeholder: |
+        1. Open Bar & Dock
+        2. Turn on the dock
+        3. Hover the third icon
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens instead
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra context
+      description: Logs, a cropped screenshot or anything else that helps.
+    validations:
+      required: false

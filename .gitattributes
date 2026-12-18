@@ -1,0 +1,17 @@
+* text=auto
+*.cs text
+*.xaml text
+*.ps1 text eol=crlf
+*.md text
+*.html text
+*.json text
+*.yml text
+*.yaml text
+*.ini text
+*.dll binary
+*.exe binary
+*.lib binary
+*.pdb binary
+*.png binary
+*.ico binary
+*.mp4 binary
