@@ -21,6 +21,16 @@ jobs:
         shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Build.ps1 -OutputFolder dist
 
+      - name: Test Workspaces with synthetic providers
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Workspaces.ps1
+
+      - name: Stage and check portable ZIP (not a release)
+        shell: powershell
+        run: |
+          git rev-parse HEAD
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Stage-Portable.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging
+
       - name: Write checksum
         shell: powershell
         run: |
@@ -34,4 +44,6 @@ jobs:
           path: |
             dist/GhostD.exe
             dist/GhostD.sha256
+            staging/GhostD-0.8.0-win-x64.zip
+            staging/GHOSTD-0.8.0-SHA256SUMS.txt
           if-no-files-found: error
