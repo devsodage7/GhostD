@@ -1,4 +1,4 @@
-name: Build
+﻿name: Build
 
 on:
   push:
@@ -25,6 +25,14 @@ jobs:
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Workspaces.ps1
 
+      - name: Test taskbar states, triggers and rules with synthetic window facts
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Taskbar.ps1
+
+      - name: Test wallpaper playlists and watchdog with a fake clock
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Wallpapers.ps1
+
       - name: Stage and check portable ZIP (not a release)
         shell: powershell
         run: |
@@ -33,7 +41,7 @@ jobs:
 
       - name: Test the staged executable and its embedded resources
         shell: powershell
-        run: .\tests\Test-PortableCandidate.ps1 -Zip .\staging\GhostD-0.8.0-win-x64.zip
+        run: .\tests\Test-PortableCandidate.ps1 -Zip .\staging\GhostD-0.9.0-win-x64.zip
 
       - name: Write checksum
         shell: powershell
@@ -48,6 +56,6 @@ jobs:
           path: |
             dist/GhostD.exe
             dist/GhostD.sha256
-            staging/GhostD-0.8.0-win-x64.zip
-            staging/GHOSTD-0.8.0-SHA256SUMS.txt
+            staging/GhostD-0.9.0-win-x64.zip
+            staging/GHOSTD-0.9.0-SHA256SUMS.txt
           if-no-files-found: error

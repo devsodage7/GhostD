@@ -546,7 +546,10 @@
                                 <TextBlock Text="A stand-in for the real bar. Your taskbar follows this while styling is on." Style="{StaticResource Hint}" FontSize="11" Margin="1,8,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="APPEARANCE" Style="{StaticResource Small}" Margin="3,16,0,7"/>
+                        <DockPanel Margin="3,16,0,7" LastChildFill="False">
+                            <TextBlock DockPanel.Dock="Left" Text="APPEARANCE" Style="{StaticResource Small}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="TaskbarStateList" DockPanel.Dock="Right" Width="172" HorizontalAlignment="Right" AutomationProperties.Name="Taskbar state to edit"/>
+                        </DockPanel>
                         <UniformGrid x:Name="TaskbarModes" Columns="5"/>
                         <Border Background="#202124" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="15" Padding="15,13" Margin="0,13,0,0">
                             <StackPanel>
@@ -574,8 +577,45 @@
                                     <TextBlock Text="Dynamic rules" FontWeight="SemiBold"/>
                                     <TextBlock Text="First match wins" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
                                 </DockPanel>
-                                <TextBlock Text="Change the glass while something else is on screen." Style="{StaticResource Hint}" FontSize="11" Margin="0,3,0,9"/>
+                                <TextBlock Text="Change the glass while something else is on screen. Tick a rule, then use its button to cycle the look." Style="{StaticResource Hint}" FontSize="11" Margin="0,3,0,9" TextWrapping="Wrap"/>
                                 <UniformGrid x:Name="TaskbarRules" Columns="2"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="#202124" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="15" Padding="15,13" Margin="0,13,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="App rules" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Maximised and any-window states" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
+                                </DockPanel>
+                                <TextBlock Text="First match wins. Ignore skips that window for the trigger. Matching is case-insensitive and trimmed; titles must match exactly." Style="{StaticResource Hint}" FontSize="11" Margin="0,3,0,9" TextWrapping="Wrap"/>
+                                <ListBox x:Name="TaskbarRuleList" Height="92" Background="#1C1E21" Foreground="#ECEBE6" BorderBrush="#303236" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Taskbar app rules"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,6,0,9">
+                                    <Button x:Name="TaskbarRuleUp" Content="Up" Style="{StaticResource Flat}" Margin="0,0,4,0"/>
+                                    <Button x:Name="TaskbarRuleDown" Content="Down" Style="{StaticResource Flat}" Margin="0,0,4,0"/>
+                                    <Button x:Name="TaskbarRuleRemove" Content="Remove" Style="{StaticResource Flat}"/>
+                                </StackPanel>
+                                <TextBlock Text="Match value (app.exe, window class or exact title)" Style="{StaticResource Hint}" FontSize="11" Margin="0,0,0,4"/>
+                                <TextBox x:Name="TaskbarRuleText" MaxLength="128" Padding="7,5" Background="#151618" Foreground="#F2F0EA" CaretBrush="White" BorderBrush="#484A50" AutomationProperties.Name="Taskbar rule match value"/>
+                                <Grid Margin="0,7,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <ComboBox x:Name="TaskbarRuleMatch" Grid.Column="0" AutomationProperties.Name="Taskbar rule match type"/>
+                                    <ComboBox x:Name="TaskbarRuleMode" Grid.Column="2" AutomationProperties.Name="Taskbar rule mode"/>
+                                </Grid>
+                                <Grid Margin="0,7,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                        <TextBlock Text="Tint" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox x:Name="TaskbarRuleTint" Width="78" MaxLength="7" Padding="6,4" Background="#151618" Foreground="#F2F0EA" CaretBrush="White" BorderBrush="#484A50" FontFamily="Consolas" AutomationProperties.Name="Taskbar rule tint colour"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                        <TextBlock Text="Opacity" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                        <TextBox x:Name="TaskbarRuleAlpha" Width="46" MaxLength="3" Padding="6,4" Background="#151618" Foreground="#F2F0EA" CaretBrush="White" BorderBrush="#484A50" AutomationProperties.Name="Taskbar rule opacity from 0 to 255"/>
+                                    </StackPanel>
+                                </Grid>
+                                <DockPanel Margin="0,8,0,0" LastChildFill="False">
+                                    <CheckBox x:Name="TaskbarRuleIgnore" DockPanel.Dock="Left" Content="Ignore this window" VerticalAlignment="Center"/>
+                                    <Button x:Name="TaskbarRuleAdd" DockPanel.Dock="Right" Content="Add rule" Style="{StaticResource Bright}"/>
+                                </DockPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -596,6 +636,7 @@
                                 <StackPanel>
                                     <TextBlock Text="Now showing" Style="{StaticResource Small}"/>
                                     <TextBlock x:Name="TaskbarEffective" FontSize="18" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                                    <TextBlock x:Name="TaskbarReason" Style="{StaticResource Hint}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                     <TextBlock x:Name="TaskbarStatus" Style="{StaticResource Hint}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Border>
@@ -698,6 +739,22 @@
                             <TextBox x:Name="WallpaperAppRules" MaxLength="1024" Padding="6" AutomationProperties.Name="Apps that pause wallpaper"/>
                             <TextBlock Text="Library rotation" Style="{StaticResource Small}" Margin="0,13,0,4"/>
                             <ComboBox x:Name="WallpaperRotate" AutomationProperties.Name="Rotate wallpapers"/>
+                            <Border Background="#202124" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="10" Margin="0,11,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Display playlist" Style="{StaticResource Small}"/>
+                                    <TextBlock x:Name="WallpaperPlaylistSlot" Style="{StaticResource Hint}" FontSize="11" TextWrapping="Wrap" Margin="0,3,0,6"/>
+                                    <ComboBox x:Name="WallpaperPlaylistInterval" Margin="0,0,0,6" AutomationProperties.Name="Wallpaper playlist interval"/>
+                                    <CheckBox x:Name="WallpaperPlaylistShuffle" Content="Shuffle order" Margin="0,0,0,6" AutomationProperties.Name="Shuffle playlist order"/>
+                                    <ListBox x:Name="WallpaperPlaylistItems" Height="78" Background="#1C1E21" Foreground="#ECEBE6" BorderBrush="#303236" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Wallpaper playlist"/>
+                                    <WrapPanel Margin="0,5,0,0">
+                                        <Button x:Name="WallpaperPlaylistAdd" Content="Add selected" Style="{StaticResource Flat}" Margin="0,0,4,4"/>
+                                        <Button x:Name="WallpaperPlaylistRemove" Content="Remove" Style="{StaticResource Flat}" Margin="0,0,4,4"/>
+                                        <Button x:Name="WallpaperPlaylistUp" Content="Up" Style="{StaticResource Flat}" Margin="0,0,4,4"/>
+                                        <Button x:Name="WallpaperPlaylistDown" Content="Down" Style="{StaticResource Flat}" Margin="0,0,0,4"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="Advances only while playing and not paused or locked. Missing files are skipped." Style="{StaticResource Hint}" FontSize="10.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
                             <TextBlock Text="Screen saver" Style="{StaticResource Small}" Margin="0,13,0,4"/>
                             <ComboBox x:Name="WallpaperSaverTime" AutomationProperties.Name="Start screen saver when idle"/>
                             <Button x:Name="WallpaperSaver" Content="Preview screen saver" Style="{StaticResource Flat}" HorizontalAlignment="Left" Margin="0,5,0,0"/>

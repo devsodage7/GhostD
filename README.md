@@ -24,9 +24,9 @@ Get the latest portable build from [Releases](https://github.com/devsodage7/Ghos
 
 - **Widgets:** ScreenStats bar, card, compact strip and music bar, plus Tide Clock, System Pulse, Focus Timer and Now Playing. Arrange them in the live preview or directly on the desktop.
 - **Bar & Dock:** an optional top status bar and an edge dock with app shortcuts, running dots, window actions, a window switcher, volume, battery, network, focus timer, music controls and a control centre.
-- **Live wallpapers:** pictures, GIFs, video, local HTML, HTTPS pages, WebGL shaders and a fullscreen saver. Playback can pause for fullscreen apps, maximized windows and battery use.
+- **Live wallpapers:** pictures, GIFs, video, local HTML, HTTPS pages, WebGL shaders and a fullscreen saver, with per-display playlists and rotation. Playback can pause for fullscreen apps, maximized windows and battery use.
 - **Skin import:** local Rainmeter-style `.ini` files and `.rmskin` / ZIP packages with variables, includes and a supported set of String, Image, Shape and Bar meters. No Lua, plugin DLLs or WebParser.
-- **Taskbar styling:** optional Clear, Acrylic, Opaque and Blur appearances with dynamic rules. Off by default. The helper restores the stock taskbar when styling stops.
+- **Taskbar styling:** optional Clear, Acrylic, Opaque and Blur appearances per state (Always, Maximised window, Start menu, Search, Task View, Any window, Desktop, Battery saver), with dynamic triggers and ordered app rules. Off by default. The helper restores the stock taskbar when styling stops.
 - **Portable settings:** widgets, layouts, wallpapers and bar/dock options live under `%LOCALAPPDATA%\GhostD`. Nothing is written into the Windows installation folder.
 
 ## Workspaces
@@ -47,14 +47,17 @@ if you want to set it up yourself.
 
 Quit GhostD via the tray. Back up `%LOCALAPPDATA%\GhostD` if you want a
 recovery copy, then extract the verified portable ZIP into a new folder and
-run the new executable. The new `workspaces.xml` is separate from existing
-settings; no profile migration is required. Keep the previous executable
-until you are satisfied. To roll back, quit the new version and run
-[GhostD v0.7.0](https://github.com/devsodage7/GhostD/releases/tag/v0.7.0);
-it ignores the new workspace preferences.
+run the new executable. No profile migration is required: 0.9.0 reads the
+existing `desk.xml` taskbar fields and `wallpapers.xml` library, display picks
+and `RotateMinutes` unchanged, and writes the new per-state taskbar
+appearances and playlists alongside them. Keep the previous executable until
+you are satisfied. To roll back, quit the new version and run
+[GhostD v0.8.0](https://github.com/devsodage7/GhostD/releases/tag/v0.8.0);
+it ignores the new taskbar `<States>`/`<Rules>` and wallpaper `<Playlists>`
+entries and still reads the flat taskbar fields kept in sync for it.
 
 To verify a download, compare the SHA-256 value in the release's checksum
-file with `Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-0.8.0-win-x64.zip`.
+file with `Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-0.9.0-win-x64.zip`.
 See [release verification](docs/RELEASE-VERIFICATION.md) for checks and limits.
 
 ## Set up a desk
@@ -82,6 +85,39 @@ Keep the original file and any loose resources in place. Select a skin to resize
 
 GhostD draws supported String, Image, Shape and Bar meters itself. It reads local resources and can use the clock, CPU, memory, Windows media session, Recycle Bin and audio output level. Bass Beat uses recent volume peaks for the bars. It cannot separate frequency bands. GhostD skips WebParser skins such as Mond Weather and does not run Lua, bundled DLLs, executables or Rainmeter commands. You can add up to 24 configurations and open packages up to 64 MB.
 
+## Taskbar styling
+
+Open **Taskbar**. Styling is off by default. Pick a state under **Appearance**
+(Always, Maximised window, Start menu open, Search open, Task View open, Any
+window open, Desktop focused or Battery saver), tick its trigger if it has
+one, then choose Original, Clear, Acrylic, Opaque or Blur with its own tint
+preset or hex colour and opacity. **Top line** and **Match my accent** remain
+shared. **Preview for 10 seconds** shows the selected state without changing
+the saved switch.
+
+- **States and compatibility:** every state can keep its own look. A 0.8.0
+  profile loads with the same behaviour: existing Maximised, Start, Desktop
+  and Battery looks inherit the shared tint and opacity, and the new Search,
+  Task View and Any-window triggers start off. Flat legacy fields in
+  `desk.xml` stay in sync for older builds.
+- **Optional triggers:** Search, Task View and Any-window are off by default.
+  They use conservative window-class, title, visibility and cloak checks and
+  skip GhostD's own, shell and desktop windows. If a Windows build changes
+  those window classes, a trigger simply does not fire; it never guesses.
+- **App rules:** up to 32 ordered rules apply to the Maximised and Any-window
+  states. Match on process name (`.exe` optional), window class or exact
+  window title; matching is trimmed and case-insensitive, and values are
+  1–128 characters. A rule can override mode, tint and opacity or **Ignore**
+  that window for the trigger. First matching rule in list order wins;
+  Start and Desktop appearances still take priority. Rules only read open
+  window facts through Windows window queries and process names. Window
+  titles stay in memory and are never logged; only text you type into a rule
+  is saved in `desk.xml`.
+- **Limit:** the 0.9.0 desktop checks for the new states, Search, Task View,
+  Any-window, app rules and helper restore were **NOT RUN**; CI covers the
+  model, triggers and rules with synthetic window facts. See
+  [release verification](docs/RELEASE-VERIFICATION.md).
+
 ## Bar & Dock
 
 **Bar & Dock** adds two optional surfaces on your main display. Both start off. **Preview for 10 s** shows them on the desktop without saving anything or moving other windows.
@@ -104,7 +140,9 @@ Settings and named layouts live in `%LOCALAPPDATA%\GhostD\desk.xml`. Export a `.
 
 1. Open **Wallpapers** and choose **Ghats at dusk**, drop a file, or add an HTTPS link. **Preview** plays it inside Studio. **Apply to desktop** puts it behind the icons. **Turn off** reveals your Windows background again.
 2. Use **Placement** for one wallpaper per display, a copy on every display, or one canvas spanning them. Set **Fill** to crop, **Fit** to keep the whole frame, or **Stretch** to fill without cropping.
-3. Choose the fullscreen, maximized, battery and app rules you need. Playback is muted by default. **Library rotation** cycles favourites first, or other imported wallpapers if none are marked. The tray has quick pause, next, off and screen saver controls.
+3. Choose the fullscreen, maximized, battery and app rules you need. Playback is muted by default. **Library rotation** still cycles favourites first, or other imported wallpapers if none are marked, on its old global timer.
+4. **Display playlist** rotates the selected display on its own interval (1, 5, 15, 30 or 60 minutes; **Playlist off** by default). With **Per display** placement each display has its own playlist; **Duplicate** shares one playlist and **Span** keeps one playlist across the spanned desktop. Choose a library item, press **Add selected**, reorder with **Up**/**Down** or remove it, and tick **Shuffle order** for a seeded deterministic shuffle. A playlist holds up to 32 wallpapers and there are up to 16 playlist slots.
+5. Rotation advances only while the wallpaper is playing and not paused, locked, on battery with that rule on, or paused by an app rule. Items whose file is missing are skipped, a display whose next item is already showing is not reloaded, and only the display that changes is refreshed. Windowed app wallpapers and the built-in scene cannot join a playlist. A failed wallpaper player keeps its error message, retries once after two seconds unless paused or off, then stops retrying.
 
 Pictures, GIFs and Windows-supported video formats work locally. Local HTML, HTTPS pages, direct web-video links and single-pass `.frag` shaders use the installed Microsoft Edge WebView2 Runtime. GLSL files use `mainImage`, `iResolution`, `iTime`, `iFrame` and `iMouse`. Trusted local HTML and shaders can opt in to the `ghostd:pointer` event or `ghostd:readings` (time, CPU, GPU, RAM and audio peak). Local web projects should keep their assets in the same folder. Media decoding and site playback depend on the installed codecs and the site.
 
@@ -120,7 +158,7 @@ With GhostD already open, a script can call `GhostD.exe --wallpaper apply "C:\Wa
 
 GhostD stores settings locally and has no telemetry or automatic updater. A web wallpaper can make network requests because it runs in WebView2, just as it would in a browser. Read [PRIVACY.md](PRIVACY.md) for the exact paths and network behaviour, and [SECURITY.md](SECURITY.md) for the trust model and the private reporting link.
 
-The taskbar helper is the most invasive optional part: it loads a DLL into Explorer's taskbar thread while styling is enabled and restores the saved brushes on stop or exit. Leave it off if you do not need it.
+The taskbar helper is the most invasive optional part: it loads a DLL into Explorer's taskbar thread while styling is enabled and restores the saved brushes on stop or exit. Leave it off if you do not need it. Optional taskbar app rules are local data in `desk.xml`; window titles read for matching are not logged, and a title is only stored when you type it into a rule. Wallpaper playlists are stored in `wallpapers.xml` as library item ids, intervals and shuffle settings.
 
 ## Build
 
@@ -132,13 +170,15 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Build.ps1 -Run
 
 The output is `dist\GhostD.exe`. The build embeds the views and renders the icon from `src\Mark.xaml`. The desktop windows and their miniatures share `src\Faces.xaml` and a single set of readings. `src\Desk.cs` handles placement and layout files.
 
-The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
+The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. 0.9.0 does not change it. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
+
+The synthetic test scripts run without a desktop: `tests\Test-Workspaces.ps1`, `tests\Test-Taskbar.ps1` and `tests\Test-Wallpapers.ps1`. CI runs all three, then builds and checks the staged portable ZIP. Real desktop acceptance for 0.9.0 still needs an isolated Windows profile; see [release verification](docs/RELEASE-VERIFICATION.md).
 
 The [Microsoft WebView2 SDK notice](src/web/LICENSE.txt) is included in the source and embedded in the executable. The SDK version is 1.0.4402.50; only the x64 loader and the .NET Core/WPF interop assemblies are included. GhostD uses the WebView2 Runtime already installed on Windows.
 
 ## Status
 
-The first public build, 0.7.0, was exercised on one 1920×1080 laptop at 125% scaling, including the bar, dock, wallpaper, skin import and taskbar helper. Multi-monitor layouts, touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
+0.9.0 builds on Windows CI as version 0.9.0.0, and synthetic tests cover the taskbar state/trigger/rule model (89 checks), wallpaper playlists and watchdog (88 checks) and the existing Workspaces suite (26 checks). Real-desktop checks for the new taskbar states, Search, Task View, Any-window, app rules, helper restore, multi-display playlist rotation and failure retry are **NOT RUN** on this build because no isolated desktop session was available; see [release verification](docs/RELEASE-VERIFICATION.md). Earlier builds were exercised on one 1920×1080 laptop at 125% scaling; touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
 
 ## License
 

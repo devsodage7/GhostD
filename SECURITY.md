@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| 0.7.x | Yes |
+| 0.9.x | Yes |
 | Older | No |
 
 Security fixes are shipped in the latest release. There is no long-term
@@ -41,6 +41,15 @@ ghost|D is a local desktop program, not a service.
 - Taskbar styling is off by default. The native helper is only loaded while
   the user enables that feature and restores the original taskbar brushes when
   styling stops or the host exits.
+- Optional taskbar app rules are opt-in local data in `desk.xml`. GhostD reads
+  window class, visibility and title facts only to evaluate them; those facts
+  stay in memory and no window title is logged or persisted unless the user
+  typed it into a rule. Rule matching never changes the Windows taskbar
+  directly outside the same helper path.
+- Wallpaper playlists are saved in `wallpapers.xml` as library item ids,
+  intervals, shuffle flags and seeds. Playback failure messages use the
+  existing status area and are not logged; the bounded retry stops after one
+  attempt.
 - Workspaces lists distributions using only the Windows system WSL executable.
   Studio and tray launches require a user action and a fresh exact-name match.
   Imported layouts and saved pins are data, not shell commands. GhostD does not

@@ -23,7 +23,11 @@ namespace GhostD
         private readonly DispatcherTimer wallpaperWrite = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         private DateTime rotateAt;
         private bool updatingWallpaper, wallpaperDirty, saverUsedThisIdle;
+        private readonly WallpaperRotationClock playlistClock = new WallpaperRotationClock();
+        private bool updatingPlaylist;
+        private int playlistIndex = -1;
         private static readonly int[] RotateTimes = { 0, 1, 5, 15, 30, 60 };
+        private static readonly int[] PlaylistTimes = { 0, 1, 5, 15, 30, 60 };
         private static readonly int[] SaverTimes = { 0, 1, 5, 10, 20, 30 };
         private WallpaperOptions Wall { get { return wallpaper.Options; } }
         private WallpaperItem ChosenWallpaper { get { return Get<ListBox>("WallpaperList").SelectedItem as WallpaperItem; } }
@@ -47,6 +51,8 @@ namespace GhostD
                 SetChoices("WallpaperLayout", new[] { "Per display", "Duplicate on all", "Span across displays" }, (int)Wall.Layout);
                 SetChoices("WallpaperFit", new[] { "Fill · crop edges", "Fit · keep whole frame", "Stretch to display" }, (int)Wall.Fit);
                 SetChoices("WallpaperRotate", RotateTimes.Select(m => m == 0 ? "Rotation off" : "Every " + Minutes(m)), Array.IndexOf(RotateTimes, Wall.RotateMinutes));
+                SetChoices("WallpaperPlaylistInterval", PlaylistTimes.Select(m => m == 0 ? "Playlist off" : "Every " + Minutes(m)), 0);
+                Get<CheckBox>("WallpaperPlaylistShuffle").IsChecked = false;
                 SetChoices("WallpaperSaverTime", SaverTimes.Select(m => m == 0 ? "Idle screen saver off" : "After " + Minutes(m)), Array.IndexOf(SaverTimes, Wall.SaverMinutes));
                 Get<Slider>("WallpaperVolume").Value = Wall.Volume;
                 Get<CheckBox>("WallpaperFullscreen").IsChecked = Wall.PauseFullscreen;
@@ -86,6 +92,30 @@ namespace GhostD
             Get<CheckBox>("WallpaperPointer").Unchecked += WallpaperSourceOption;
             foreach (string name in new[] { "WallpaperLayout", "WallpaperFit", "WallpaperRotate", "WallpaperSaverTime" })
                 Get<ComboBox>(name).SelectionChanged += delegate { if (!updatingWallpaper) PullWallpaperOptions(); };
+            Get<ComboBox>("WallpaperDisplay").SelectionChanged += delegate
+            {
+                if (updatingWallpaper) return;
+                playlistIndex = -1;
+                RefreshPlaylistEditor();
+            };
+            Get<ComboBox>("WallpaperPlaylistInterval").SelectionChanged += delegate
+            {
+                if (updatingPlaylist) return;
+                PlaylistIntervalChanged();
+            };
+            var shuffle = Get<CheckBox>("WallpaperPlaylistShuffle");
+            shuffle.Checked += delegate { if (!updatingPlaylist) PlaylistShuffleChanged(); };
+            shuffle.Unchecked += delegate { if (!updatingPlaylist) PlaylistShuffleChanged(); };
+            Get<Button>("WallpaperPlaylistAdd").Click += delegate { AddPlaylistItem(); };
+            Get<Button>("WallpaperPlaylistRemove").Click += delegate { RemovePlaylistItem(); };
+            Get<Button>("WallpaperPlaylistUp").Click += delegate { MovePlaylistItem(-1); };
+            Get<Button>("WallpaperPlaylistDown").Click += delegate { MovePlaylistItem(1); };
+            Get<ListBox>("WallpaperPlaylistItems").SelectionChanged += delegate
+            {
+                if (updatingPlaylist) return;
+                playlistIndex = Get<ListBox>("WallpaperPlaylistItems").SelectedIndex;
+                UpdatePlaylistButtons();
+            };
             foreach (string name in new[] { "WallpaperFullscreen", "WallpaperMaximized", "WallpaperBattery", "WallpaperMuteApps" })
             {
                 var box = Get<CheckBox>(name);
@@ -126,6 +156,7 @@ namespace GhostD
                 e.Handled = true;
             };
             RefreshWallpaperList(Wall.Find(Wall.SharedItem));
+            RefreshPlaylistEditor();
             WallpaperState();
         }
 
@@ -149,6 +180,195 @@ namespace GhostD
                 index + 1, screen.Bounds.Width, screen.Bounds.Height, screen.Primary ? " · primary" : "")),
                 Array.FindIndex(screens, screen => screen.DeviceName == selected));
             box.IsEnabled = Wall.Layout == WallpaperLayout.PerDisplay;
+            RefreshPlaylistEditor();
+        }
+
+        private string PlaylistSlot()
+        {
+            if (Wall.Layout == WallpaperLayout.PerDisplay) return WallpaperDisplay();
+            return Wall.Layout == WallpaperLayout.Span ? WallpaperPlaylists.SpanSlot : "shared";
+        }
+
+        private string PlaylistSlotLabel()
+        {
+            if (Wall.Layout == WallpaperLayout.Span) return "Span layout · one playlist across the spanned desktop";
+            if (Wall.Layout == WallpaperLayout.Duplicate) return "Duplicate layout · one playlist shared by every display";
+            if (wallpaper == null || wallpaper.Screens.Length == 0) return "No display is available.";
+            string slot = WallpaperDisplay();
+            int index = Array.FindIndex(wallpaper.Screens, screen => String.Equals(screen.DeviceName, slot, StringComparison.OrdinalIgnoreCase));
+            return index < 0 ? "Display playlist" : "Display " + (index + 1) + " · " + slot;
+        }
+
+        private void RefreshPlaylistEditor()
+        {
+            if (wallpaper == null || !IsLoaded("WallpaperPlaylistInterval")) return;
+            var slot = PlaylistSlot();
+            var playlist = Wall.PlaylistFor(slot);
+            updatingPlaylist = true;
+            try
+            {
+                Get<TextBlock>("WallpaperPlaylistSlot").Text = PlaylistSlotLabel();
+                int minutes = playlist == null ? 0 : playlist.Minutes;
+                int index = Array.IndexOf(PlaylistTimes, minutes);
+                if (index < 0) index = 0;
+                var interval = Get<ComboBox>("WallpaperPlaylistInterval");
+                if (interval.SelectedIndex != index) interval.SelectedIndex = index;
+                Get<CheckBox>("WallpaperPlaylistShuffle").IsChecked = playlist != null && playlist.Shuffle;
+                var labels = new List<string>();
+                if (playlist != null && playlist.Items != null)
+                {
+                    foreach (string id in playlist.Items)
+                    {
+                        var item = Wall.Find(id);
+                        if (item == null) labels.Add("(missing item)");
+                        else if (item.Kind == WallpaperKind.Program || item.Kind == WallpaperKind.Scene) labels.Add(item.Name + "  ·  not rotated");
+                        else if (!Available(item)) labels.Add(item.Name + "  ·  file missing");
+                        else labels.Add(item.Name);
+                    }
+                }
+                if (labels.Count == 0) playlistIndex = -1;
+                else if (playlistIndex < 0) playlistIndex = 0;
+                else if (playlistIndex >= labels.Count) playlistIndex = labels.Count - 1;
+                var list = Get<ListBox>("WallpaperPlaylistItems");
+                list.ItemsSource = labels;
+                list.SelectedIndex = playlistIndex;
+            }
+            finally { updatingPlaylist = false; }
+            UpdatePlaylistButtons();
+        }
+
+        private bool IsLoaded(string name)
+        {
+            return Window.FindName(name) != null;
+        }
+
+        private void UpdatePlaylistButtons()
+        {
+            if (!IsLoaded("WallpaperPlaylistAdd")) return;
+            var playlist = Wall.PlaylistFor(PlaylistSlot());
+            int count = playlist == null || playlist.Items == null ? 0 : playlist.Items.Count;
+            bool slot = !String.IsNullOrEmpty(PlaylistSlot());
+            var chosen = ChosenWallpaper;
+            Get<Button>("WallpaperPlaylistAdd").IsEnabled = slot && chosen != null &&
+                chosen.Kind != WallpaperKind.Program && chosen.Kind != WallpaperKind.Scene &&
+                (playlist == null || count < WallpaperPlaylists.MaxItems);
+            bool selected = playlistIndex >= 0 && playlistIndex < count;
+            Get<Button>("WallpaperPlaylistRemove").IsEnabled = selected;
+            Get<Button>("WallpaperPlaylistUp").IsEnabled = selected && playlistIndex > 0;
+            Get<Button>("WallpaperPlaylistDown").IsEnabled = selected && playlistIndex < count - 1;
+        }
+
+        private WallpaperPlaylist EnsurePlaylistForEdit()
+        {
+            string slot = PlaylistSlot();
+            if (String.IsNullOrEmpty(slot))
+            {
+                WallpaperNote("No display is available for a playlist.");
+                return null;
+            }
+            var playlist = Wall.EnsurePlaylist(slot);
+            if (playlist == null) WallpaperNote("Playlists are limited to 16 displays.");
+            return playlist;
+        }
+
+        private WallpaperPlaylist SelectedPlaylist()
+        {
+            var playlist = Wall.PlaylistFor(PlaylistSlot());
+            if (playlist == null || playlist.Items == null || playlistIndex < 0 || playlistIndex >= playlist.Items.Count) return null;
+            return playlist;
+        }
+
+        private void PlaylistIntervalChanged()
+        {
+            var playlist = EnsurePlaylistForEdit();
+            if (playlist == null)
+            {
+                RefreshPlaylistEditor();
+                return;
+            }
+            int index = Get<ComboBox>("WallpaperPlaylistInterval").SelectedIndex;
+            if (index < 0 || index >= PlaylistTimes.Length) index = 0;
+            playlist.Minutes = PlaylistTimes[index];
+            playlistClock.Reset();
+            WallpaperChanged();
+        }
+
+        private void PlaylistShuffleChanged()
+        {
+            var playlist = EnsurePlaylistForEdit();
+            if (playlist == null)
+            {
+                RefreshPlaylistEditor();
+                return;
+            }
+            playlist.Shuffle = Get<CheckBox>("WallpaperPlaylistShuffle").IsChecked == true;
+            playlistClock.Reset();
+            WallpaperChanged();
+        }
+
+        private void AddPlaylistItem()
+        {
+            var item = ChosenWallpaper;
+            if (item == null)
+            {
+                WallpaperNote("Choose a wallpaper in the library first.");
+                return;
+            }
+            if (item.Kind == WallpaperKind.Program)
+            {
+                WallpaperNote("Windowed app wallpapers cannot join a rotation.");
+                return;
+            }
+            if (item.Kind == WallpaperKind.Scene)
+            {
+                WallpaperNote("The built-in scene cannot join a rotation.");
+                return;
+            }
+            var playlist = EnsurePlaylistForEdit();
+            if (playlist == null) return;
+            if (playlist.Items.Contains(item.Id))
+            {
+                WallpaperNote("That wallpaper is already in this playlist.");
+                return;
+            }
+            if (playlist.Items.Count >= WallpaperPlaylists.MaxItems)
+            {
+                WallpaperNote("A playlist holds up to 32 wallpapers.");
+                return;
+            }
+            playlist.Items.Add(item.Id);
+            playlistIndex = playlist.Items.Count - 1;
+            playlistClock.Reset();
+            WallpaperChanged();
+            RefreshPlaylistEditor();
+            WallpaperNote("Added to the playlist.");
+        }
+
+        private void RemovePlaylistItem()
+        {
+            var playlist = SelectedPlaylist();
+            if (playlist == null) return;
+            playlist.Items.RemoveAt(playlistIndex);
+            if (playlistIndex >= playlist.Items.Count) playlistIndex = playlist.Items.Count - 1;
+            if (playlist.Items.Count == 0) playlistIndex = -1;
+            playlistClock.Reset();
+            WallpaperChanged();
+            RefreshPlaylistEditor();
+        }
+
+        private void MovePlaylistItem(int delta)
+        {
+            var playlist = SelectedPlaylist();
+            if (playlist == null) return;
+            int target = playlistIndex + delta;
+            if (target < 0 || target >= playlist.Items.Count) return;
+            string value = playlist.Items[playlistIndex];
+            playlist.Items[playlistIndex] = playlist.Items[target];
+            playlist.Items[target] = value;
+            playlistIndex = target;
+            playlistClock.Reset();
+            WallpaperChanged();
+            RefreshPlaylistEditor();
         }
 
         private string WallpaperDisplay()
@@ -190,6 +410,7 @@ namespace GhostD
         private void PullWallpaperOptions()
         {
             if (wallpaper == null || Exiting) return;
+            var oldLayout = Wall.Layout;
             var layout = (WallpaperLayout)Math.Max(0, Get<ComboBox>("WallpaperLayout").SelectedIndex);
             if (layout != Wall.Layout && layout == WallpaperLayout.PerDisplay && Wall.Enabled && Wall.Displays.Count == 0)
                 Wall.Displays.Add(new WallpaperAssignment { Display = WallpaperDisplay(), Item = Wall.SharedItem });
@@ -204,7 +425,13 @@ namespace GhostD
             Wall.RotateMinutes = RotateTimes[Math.Max(0, Get<ComboBox>("WallpaperRotate").SelectedIndex)];
             Wall.SaverMinutes = SaverTimes[Math.Max(0, Get<ComboBox>("WallpaperSaverTime").SelectedIndex)];
             Get<ComboBox>("WallpaperDisplay").IsEnabled = Wall.Layout == WallpaperLayout.PerDisplay;
+            if (oldLayout != Wall.Layout)
+            {
+                playlistIndex = -1;
+                playlistClock.Reset();
+            }
             if (wallpaperPreview != null) wallpaperPreview.SetFit(Wall.Fit);
+            RefreshPlaylistEditor();
             WallpaperChanged();
         }
 
@@ -289,6 +516,7 @@ namespace GhostD
                 Get<CheckBox>("WallpaperPointer").IsChecked = localWeb && item.Interactive;
             }
             finally { updatingWallpaper = false; }
+            UpdatePlaylistButtons();
         }
 
         private void PreviewWallpaper()
@@ -451,6 +679,9 @@ namespace GhostD
             wallpaper.Forget(item);
             Wall.Library.Remove(item);
             Wall.Displays.RemoveAll(x => x.Item == item.Id);
+            foreach (var playlist in Wall.Playlists)
+                if (playlist != null && playlist.Items != null) playlist.Items.Remove(item.Id);
+            playlistClock.Reset();
             if (Wall.SharedItem == item.Id)
             {
                 Wall.SharedItem = WallpaperLibrary.Ridge.Id;
@@ -458,6 +689,7 @@ namespace GhostD
             }
             if (Wall.Layout == WallpaperLayout.PerDisplay && Wall.Displays.Count == 0) Wall.Enabled = false;
             RefreshWallpaperList(selected == item ? null : selected);
+            RefreshPlaylistEditor();
             wallpaper.Tick();
             WallpaperChanged();
         }
@@ -501,6 +733,8 @@ namespace GhostD
             if (Wall.Layout == WallpaperLayout.PerDisplay && String.IsNullOrEmpty(display)) return false;
             CloseWallpaperPreview();
             Wall.Assign(display, item);
+            if (Wall.Layout == WallpaperLayout.PerDisplay) playlistClock.Forget(display);
+            else playlistClock.Forget(Wall.Layout == WallpaperLayout.Span ? WallpaperPlaylists.SpanSlot : "shared");
             Wall.Enabled = true;
             wallpaper.Paused = false;
             wallpaper.Retry();
@@ -514,6 +748,7 @@ namespace GhostD
             if (wallpaper == null) return;
             Wall.Enabled = false;
             wallpaper.Paused = false;
+            playlistClock.Reset();
             wallpaper.Tick();
             WallpaperChanged();
         }
@@ -556,6 +791,7 @@ namespace GhostD
                 else if (wallpaperPreview.Ready) wallpaperPreview.Readings(Data, 0);
             }
             if (Get<Grid>("WallpaperPage").IsVisible) WallpaperState();
+            RotatePlaylists();
             if (Wall.RotateMinutes > 0 && Wall.Enabled && DateTime.UtcNow >= rotateAt && wallpaper.Status.StartsWith("Playing", StringComparison.Ordinal))
             {
                 rotateAt = DateTime.UtcNow.AddMinutes(Wall.RotateMinutes);
@@ -568,6 +804,70 @@ namespace GhostD
                 saverUsedThisIdle = true;
             }
             else saverUsedThisIdle = false;
+        }
+
+        private bool PlaylistPaused(string key)
+        {
+            if (wallpaper.PauseReason(key) != null) return true;
+            if (Wall.Layout == WallpaperLayout.Duplicate)
+            {
+                foreach (var screen in wallpaper.Screens)
+                    if (wallpaper.PauseReason(screen.DeviceName) != null) return true;
+            }
+            return wallpaper.Locked || wallpaper.Paused || WallpaperForeground.Remote;
+        }
+
+        private string CurrentPlaylistItem(string key)
+        {
+            if (Wall.Layout == WallpaperLayout.PerDisplay)
+            {
+                var item = Wall.ForDisplay(key);
+                return item == null ? null : item.Id;
+            }
+            return Wall.SharedItem;
+        }
+
+        // Advances each display slot on its own interval. A slot advances only
+        // when due, unpaused/unlocked, and the next available item differs from
+        // what is already playing, so unchanged slots are never reloaded.
+        private void RotatePlaylists()
+        {
+            if (wallpaper == null) return;
+            if (!Wall.Enabled)
+            {
+                playlistClock.Reset();
+                return;
+            }
+            var keys = new List<string>();
+            if (Wall.Layout == WallpaperLayout.PerDisplay)
+            {
+                foreach (var screen in wallpaper.Screens) keys.Add(screen.DeviceName);
+            }
+            else keys.Add(Wall.Layout == WallpaperLayout.Span ? WallpaperPlaylists.SpanSlot : "shared");
+
+            DateTime now = DateTime.UtcNow;
+            foreach (string key in keys)
+            {
+                var playlist = Wall.PlaylistFor(key);
+                if (playlist == null || playlist.Minutes <= 0 || playlist.Items == null || playlist.Items.Count == 0)
+                {
+                    playlistClock.Forget(key);
+                    continue;
+                }
+                if (!playlistClock.Due(key, now, playlist.Minutes, PlaylistPaused(key))) continue;
+                string current = CurrentPlaylistItem(key);
+                string nextId = WallpaperPlaylists.Next(playlist, current, delegate(string id)
+                {
+                    var candidate = Wall.Find(id);
+                    return candidate != null && Available(candidate);
+                });
+                if (String.IsNullOrEmpty(nextId) || String.Equals(nextId, current, StringComparison.Ordinal)) continue;
+                var item = Wall.Find(nextId);
+                if (item == null || !Available(item)) continue;
+                Wall.Assign(key, item);
+                wallpaper.Tick();
+                WallpaperChanged();
+            }
         }
 
         private void StartWallpaperSaver()
