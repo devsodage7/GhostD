@@ -38,7 +38,7 @@ namespace GhostD.CandidateQa
                     zip.Entries.Single(e => e.FullName == "GhostD.exe").ExtractToFile(args[1]);
                 }
                 var version = FileVersionInfo.GetVersionInfo(args[1]);
-                Check(version.FileVersion == "0.9.0.0", "extracted executable file version matches the candidate");
+                Check(version.FileVersion == "0.9.1.0", "extracted executable file version matches the candidate");
                 using (var file = new BinaryReader(File.OpenRead(args[1])))
                 {
                     Check(file.ReadUInt16() == 0x5a4d, "extracted executable has a DOS header");
@@ -50,7 +50,7 @@ namespace GhostD.CandidateQa
                 // Load the packaged assembly without running its entry point, starting a WSL guest,
                 // opening a visible window or using the runner account's real settings folder.
                 var image = Assembly.LoadFrom(args[1]);
-                Check(image.GetName().Version == new Version(0, 9, 0, 0), "assembly version matches the candidate");
+                Check(image.GetName().Version == new Version(0, 9, 1, 0), "assembly version matches the candidate");
                 var read = image.GetType("GhostD.App", true).GetMethod("Read", Static);
                 var app = new Application();
                 app.Resources = (ResourceDictionary)read.MakeGenericMethod(typeof(ResourceDictionary))

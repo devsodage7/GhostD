@@ -38,8 +38,17 @@ Rainmeter skin, wallpaper, font, icon set or other third-party asset is
 bundled with this repository. Imported content remains subject to its own
 license and stays on the user's machine.
 
+## Installer and build tools
+
+The Windows setup program is compiled with Inno Setup 6.7.3
+(https://jrsoftware.org/isinfo.php). Inno Setup is a build tool only; the setup
+stub it generates is redistributed under Inno Setup's own license, which
+permits free distribution of compiled installers. GhostD's installer script
+and icon are original to this project.
+
 ## Names
 
 Microsoft, Windows, Edge, WebView2 and Rainmeter are trademarks of their
-respective owners. ghost|D is an independent project and is not affiliated
-with Microsoft, Rainmeter or any other product mentioned in the documentation.
+respective owners. Inno Setup is by Jordan Russell and Martijn Laan. ghost|D
+is an independent project and is not affiliated with Microsoft, Rainmeter,
+Inno Setup or any other product mentioned in the documentation.

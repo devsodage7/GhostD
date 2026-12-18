@@ -36,7 +36,7 @@ namespace GhostD
         private readonly System.Drawing.Icon icon;
         private readonly string settings = Files.Settings;
         private Desk lastLayout;
-        private bool ready, dirty, appearanceReady, lightTheme, highContrast;
+        private bool ready, dirty, appearanceReady, lightTheme, highContrast, startHidden;
         private int ticks;
         private View returnMode = View.Bar;
         private Forms.ToolStripMenuItem musicToggle, previousItem, playPauseItem, nextItem, taskbarToggle;
@@ -76,6 +76,13 @@ namespace GhostD
                 LayoutList();
                 Status(settings == Files.Settings ? "Right-click a desktop widget to edit it." : "Could not read desk.xml. Changes will be saved in a recovery file.");
                 clock.Start();
+                if (startHidden)
+                {
+                    startHidden = false;
+                    Window.Hide();
+                    Window.Opacity = 1;
+                    Window.WindowState = WindowState.Normal;
+                }
             };
             Window.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)
             {
@@ -217,10 +224,25 @@ namespace GhostD
             output.ToolTip = value;
         }
 
+        internal void StartHidden()
+        {
+            if (Exiting) return;
+            startHidden = true;
+            Window.ShowInTaskbar = false;
+            Window.ShowActivated = false;
+            Window.Opacity = 0;
+            Window.WindowState = WindowState.Minimized;
+            Window.Show();
+        }
+
         internal void Open()
         {
             if (Exiting) return;
-            Window.Show();
+            startHidden = false;
+            Window.ShowInTaskbar = true;
+            Window.ShowActivated = true;
+            Window.Opacity = 1;
+            if (!Window.IsVisible) Window.Show();
             if (Window.WindowState == WindowState.Minimized) Window.WindowState = WindowState.Normal;
             Window.Activate();
         }
@@ -634,8 +656,9 @@ namespace GhostD
             catch (Exception error) { Status("Could not save: " + error.GetBaseException().Message); }
         }
 
-        private void Quit()
+        internal void Quit()
         {
+            if (Exiting) return;
             Exiting = true;
             Application.Current.Shutdown();
         }

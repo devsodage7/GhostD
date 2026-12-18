@@ -96,3 +96,16 @@ Coverage target includes images, GIF, video, HTML and supported streams; duplica
 8. **Safety:** default off, bounded inputs and retries, no registry/network/elevation changes. Window facts stay in memory; titles are only stored when explicitly typed into a rule; failed wallpaper players stop retrying after one attempt.
 9. **Quality:** cover XML round-trip, clamping, corrupt input, state priority, trigger skips, rule order, preview, playlist rotation, pause/resume, missing files and watchdog limits with synthetic fixtures. Record real desktop acceptance as NOT RUN until an isolated profile is used.
 10. **Distinctive choices:** taskbar states, triggers and rules live in the same single-file app as widgets and wallpapers (no second background app); per-display playlist clocks rotate only the display that is due; one persisted profile stays compatible with 0.8.0 and rolls back cleanly.
+
+## GhostD 0.9.1: Windows installer and hidden startup
+
+1. **UI:** keep Studio and the tray unchanged; add the setup wizard with optional **desktop shortcut** and **Start with Windows** tasks (both ticked by default) and a final launch option.
+2. **Frontend:** `--startup` initializes widgets, bar, dock, wallpaper and tray with the Studio window hidden; the tray icon or a normal launch opens Studio. `--exit` asks a running copy to quit cleanly.
+3. **Backend:** a per-user Inno Setup script installs `GhostD.exe` plus docs and the WebView2 notice under `%LOCALAPPDATA%\Programs\GhostD`; uninstall stops the app, removes files, shortcuts, Apps entry and Run value, and leaves `%LOCALAPPDATA%\GhostD` settings untouched.
+4. **Design:** reuse the app icon rendered from `src/Mark.xaml` for Setup and shortcuts; no new visual language or third-party brand assets.
+5. **Workflow:** download `GhostD-Setup-0.9.1.exe`, keep the defaults (or untick either task), finish, sign in, open Studio from the tray, then uninstall from Settings → Apps. Silent flags `/VERYSILENT`, `/MERGETASKS`, `/DIR`, `/LOG` are documented.
+6. **Technology:** Inno Setup 6.7.3 as a build-time tool only; the app stays C# 5, .NET Framework 4.8, WPF, single `GhostD.exe`. Release workflow installs a pinned, hash-checked Inno Setup and uploads the setup beside the portable ZIP.
+7. **Automation:** `Build-Installer.ps1` compiles and hashes the setup; `tests/Test-Installer.ps1` verifies install, shortcuts, Run value, `--startup`/`--exit` (on CI) and uninstall cleanup. CI runs it on every push.
+8. **Safety:** no admin prompt, no service, scheduled task, machine-wide key or network call. Only one `HKCU\...\Run` value is written, only when the startup task is selected; the uninstaller removes it. No settings format change; rollback to 0.9.0 keeps working.
+9. **Quality:** test installer file list, shortcut targets, working directory, Run value, uninstall cleanup and checksum file; keep real wizard, sign-in and interactive upgrade checks marked NOT RUN until an isolated profile is used.
+10. **Distinctive choices:** auto-start is opt-out at setup and starts in the tray without a blank Studio flash; the installer is per-user and needs no admin password; uninstall leaves the user's widgets, wallpapers and pins in place. Each removes a common reason people skip an installer or lose their setup.

@@ -1,17 +1,22 @@
 # ghost|D
 
-A portable Windows desktop studio for widgets, live wallpapers, a status bar and a dock.
+A Windows desktop studio for widgets, live wallpapers, a status bar and a dock.
 
 [![Release](https://img.shields.io/github/v/release/devsodage7/GhostD?display_name=tag&sort=semver)](https://github.com/devsodage7/GhostD/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-0078D6)](#requirements)
 [![Build](https://github.com/devsodage7/GhostD/actions/workflows/build.yml/badge.svg)](https://github.com/devsodage7/GhostD/actions/workflows/build.yml)
 
-ghost|D is a single `GhostD.exe` built with WPF on .NET Framework 4.8. It does not install a service, add a startup entry or send telemetry. Every surface is opt-in and can be switched off again.
+ghost|D is a single `GhostD.exe` built with WPF on .NET Framework 4.8. It does not install a Windows service or send telemetry. Every surface is opt-in and can be switched off again.
 
 ## Download
 
-Get the latest portable build from [Releases](https://github.com/devsodage7/GhostD/releases/latest). Unzip it and run `GhostD.exe`; there is no installer. The release zip contains the executable, this README, the license and the third-party notices.
+Get the latest release from [Releases](https://github.com/devsodage7/GhostD/releases/latest). Both formats contain the same executable:
+
+- **Installer (`GhostD-Setup-0.9.1.exe`)** for a normal Windows install. It runs per user without an admin prompt, installs to `%LOCALAPPDATA%\Programs\GhostD`, adds Start Menu shortcuts, enables **Start with Windows** and a **desktop shortcut** by default, and registers an uninstaller under **Settings → Apps**. Both default options can be unticked during setup. The last page can launch ghost|D straight away.
+- **Portable ZIP (`GhostD-0.9.1-win-x64.zip`)** to unzip and run `GhostD.exe` from any folder, with no installation or startup entry.
+
+The release also includes `GHOSTD-0.9.1-SHA256SUMS.txt` for both downloads. The installer is built with Inno Setup 6.7.3.
 
 ### Requirements
 
@@ -27,7 +32,7 @@ Get the latest portable build from [Releases](https://github.com/devsodage7/Ghos
 - **Live wallpapers:** pictures, GIFs, video, local HTML, HTTPS pages, WebGL shaders and a fullscreen saver, with per-display playlists and rotation. Playback can pause for fullscreen apps, maximized windows and battery use.
 - **Skin import:** local Rainmeter-style `.ini` files and `.rmskin` / ZIP packages with variables, includes and a supported set of String, Image, Shape and Bar meters. No Lua, plugin DLLs or WebParser.
 - **Taskbar styling:** optional Clear, Acrylic, Opaque and Blur appearances per state (Always, Maximised window, Start menu, Search, Task View, Any window, Desktop, Battery saver), with dynamic triggers and ordered app rules. Off by default. The helper restores the stock taskbar when styling stops.
-- **Portable settings:** widgets, layouts, wallpapers and bar/dock options live under `%LOCALAPPDATA%\GhostD`. Nothing is written into the Windows installation folder.
+- **Local settings:** widgets, layouts, wallpapers and bar/dock options live under `%LOCALAPPDATA%\GhostD`. Nothing is written into the Windows installation folder.
 
 ## Workspaces
 
@@ -43,22 +48,51 @@ check its running state. On a PC without WSL, the other GhostD features work
 normally. GhostD never installs WSL. Use the [official setup guide](https://learn.microsoft.com/windows/wsl/install)
 if you want to set it up yourself.
 
-### Upgrade and rollback
+### Install, upgrade and rollback
 
-Quit GhostD via the tray. Back up `%LOCALAPPDATA%\GhostD` if you want a
-recovery copy, then extract the verified portable ZIP into a new folder and
-run the new executable. No profile migration is required: 0.9.0 reads the
-existing `desk.xml` taskbar fields and `wallpapers.xml` library, display picks
-and `RotateMinutes` unchanged, and writes the new per-state taskbar
-appearances and playlists alongside them. Keep the previous executable until
-you are satisfied. To roll back, quit the new version and run
-[GhostD v0.8.0](https://github.com/devsodage7/GhostD/releases/tag/v0.8.0);
-it ignores the new taskbar `<States>`/`<Rules>` and wallpaper `<Playlists>`
-entries and still reads the flat taskbar fields kept in sync for it.
+The installer sets up ghost|D for the current user only; it never asks for
+administrator rights. With **Start with Windows** left ticked, the only
+startup change is one value under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that launches
+`GhostD.exe --startup`. At sign-in ghost|D starts in the tray and draws the
+desktop widgets, bar, dock and wallpaper without opening the Studio window.
+Click the tray icon or launch ghost|D normally to open Studio.
 
-To verify a download, compare the SHA-256 value in the release's checksum
-file with `Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-0.9.0-win-x64.zip`.
-See [release verification](docs/RELEASE-VERIFICATION.md) for checks and limits.
+To upgrade, quit ghost|D from the tray and run the new setup. The installer
+also sends `GhostD.exe --exit` first, so a running copy closes cleanly before
+its files are replaced. Shortcuts and the startup choice from the previous
+install are kept. Settings in `%LOCALAPPDATA%\GhostD` are never deleted by an
+install or upgrade. The portable ZIP works the same way: extract it into a
+fresh folder and run the new executable. Keep the previous executable or
+installer until you are satisfied.
+
+0.9.1 changes no profile format. It reads existing 0.9.0 `desk.xml`,
+`wallpapers.xml` and `bar-dock.xml` unchanged. For a clean rollback, uninstall
+0.9.1 and extract the previous portable ZIP of your choice; your settings stay
+in place. If you only used the portable ZIP, just run the older `GhostD.exe`.
+
+To uninstall an installed copy, open **Settings → Apps → Installed apps →
+ghost|D → Uninstall**, or use **Uninstall GhostD** in the Start Menu folder.
+The uninstaller asks a running ghost|D to exit, then removes the program
+files, shortcuts, Apps entry and startup value. Your `%LOCALAPPDATA%\GhostD`
+settings stay unless you delete that folder yourself.
+
+To verify a download, compare its SHA-256 hash with the matching line in
+`GHOSTD-0.9.1-SHA256SUMS.txt`, for example
+`Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-Setup-0.9.1.exe`.
+Release builds are not code-signed yet, so Windows SmartScreen may show an
+unknown-publisher prompt; the checksum lets you confirm the file came from
+this release. See [release verification](docs/RELEASE-VERIFICATION.md) for
+checks and limits.
+
+#### Silent install
+
+For a scripted per-user install, run
+`GhostD-Setup-0.9.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
+Add `/MERGETASKS="!desktopicon,!autostart"` to skip the desktop shortcut or
+the startup entry, or `/DIR="D:\Apps\GhostD"` to choose another folder.
+`/LOG="install.log"` writes an Inno Setup log. The uninstaller accepts the
+same `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` switches.
 
 ## Set up a desk
 
@@ -113,8 +147,8 @@ the saved switch.
   window facts through Windows window queries and process names. Window
   titles stay in memory and are never logged; only text you type into a rule
   is saved in `desk.xml`.
-- **Limit:** the 0.9.0 desktop checks for the new states, Search, Task View,
-  Any-window, app rules and helper restore were **NOT RUN**; CI covers the
+- **Limit:** the 0.9.1 desktop checks for these taskbar states, Search, Task View,
+  Any-window, app rules and helper restore remain **NOT RUN**; CI covers the
   model, triggers and rules with synthetic window facts. See
   [release verification](docs/RELEASE-VERIFICATION.md).
 
@@ -126,7 +160,7 @@ the saved switch.
 - **Dock:** sits on the bottom, left or right edge. Built-in icons open File Explorer, Apps, Downloads and Recycle Bin. **+ App** and **+ Folder** pin up to 16 local shortcuts, or drop them on the dock. Clicking a running app brings its window forward or restores it instead of opening a second copy. Right-click to launch, reorder or unpin a shortcut, or pin a running app. Hover magnification follows the pointer and stops when you leave. Adjust **Icon size**, **Hover zoom** and **Edge gap**; turn off running apps, open-app dots or built-in icons if you prefer a slimmer strip.
 - **Fixed or auto-hide:** a fixed top bar asks Windows to keep the work area below it, so maximized windows and existing ScreenStats widgets move down. **Auto-hide** makes a surface an edge overlay that appears at the pointer and returns the work area. Both hide behind fullscreen apps and while the live wallpaper's screen saver is up. Windows keeps its own taskbar.
 
-Settings live in `%LOCALAPPDATA%\GhostD\bar-dock.xml`, separate from your widgets and wallpapers. Turning both switches off restores the normal desktop. Pins only launch when you click them, and nothing is started automatically at sign-in.
+Settings live in `%LOCALAPPDATA%\GhostD\bar-dock.xml`, separate from your widgets and wallpapers. Turning both switches off restores the normal desktop. Pins only launch when you click them; leaving **Start with Windows** on only starts ghost|D itself at sign-in.
 
 ## Readings and layouts
 
@@ -150,7 +184,7 @@ Pictures, GIFs and Windows-supported video formats work locally. Local HTML, HTT
 
 The library is in `%LOCALAPPDATA%\GhostD\wallpapers.xml`. **Export ZIP** makes a GhostD package from supported entries. For HTML with supporting files, keep them together in a package. GhostD can import data-only ZIPs with `ghost-wallpaper.json` or `LivelyInfo.json`. Existing standalone media is referenced at its original location. Removing an entry takes it out of the library without deleting the original.
 
-`GhostD.exe --saver` opens the fullscreen saver. It exits on input. The idle saver in Studio stays off until you choose a timeout.
+`GhostD.exe --saver` opens the fullscreen saver. It exits on input. The idle saver in Studio stays off until you choose a timeout. `GhostD.exe --startup` starts hidden for the sign-in entry, `--exit` asks a running copy to quit cleanly, and a plain launch opens Studio (or wakes the copy that is already running).
 
 With GhostD already open, a script can call `GhostD.exe --wallpaper apply "C:\Wallpapers\rain.mp4"` or `--wallpaper apply ridge`. Other commands are `pause`, `play`, `off`, `next`, `volume 0` through `volume 100`, `seek 0` through `seek 100`, `layout PerDisplay|Duplicate|Span`, and `capture "C:\Wallpapers\frame.png"`. Capture creates a new file.
 
@@ -170,15 +204,23 @@ powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\Build.ps1 -Run
 
 The output is `dist\GhostD.exe`. The build embeds the views and renders the icon from `src\Mark.xaml`. The desktop windows and their miniatures share `src\Faces.xaml` and a single set of readings. `src\Desk.cs` handles placement and layout files.
 
-The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. 0.9.0 does not change it. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
+To build the installer, install [Inno Setup](https://jrsoftware.org/isdl.php) 6.7 or newer (CI uses the pinned 6.7.3 release) and run:
 
-The synthetic test scripts run without a desktop: `tests\Test-Workspaces.ps1`, `tests\Test-Taskbar.ps1` and `tests\Test-Wallpapers.ps1`. CI runs all three, then builds and checks the staged portable ZIP. Real desktop acceptance for 0.9.0 still needs an isolated Windows profile; see [release verification](docs/RELEASE-VERIFICATION.md).
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Installer.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging
+```
+
+This writes `staging\GhostD-Setup-<version>.exe` from `installer\GhostD.iss` and `installer\GhostD.ico`. Pass `-InnoSetup <path to ISCC.exe>` if the compiler is not on `PATH`, and `-ChecksumFile staging\GHOSTD-0.9.1-SHA256SUMS.txt` to write its SHA-256 line. `tests\Test-Installer.ps1` exercises a silent install, shortcuts, startup value, running `--startup`/`--exit` (with `-LaunchTest`) and uninstall cleanup. It refuses to run if a real GhostD startup entry, shortcut or install is already present.
+
+The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. 0.9.1 does not change it. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
+
+The synthetic test scripts run without a desktop: `tests\Test-Workspaces.ps1`, `tests\Test-Taskbar.ps1` and `tests\Test-Wallpapers.ps1`. CI runs all three, builds and checks the staged portable ZIP, compiles the installer and runs the installer smoke test, including a hidden `--startup` launch followed by `--exit`. Real desktop sign-in and interactive installer acceptance for 0.9.1 still need an isolated Windows profile; see [release verification](docs/RELEASE-VERIFICATION.md).
 
 The [Microsoft WebView2 SDK notice](src/web/LICENSE.txt) is included in the source and embedded in the executable. The SDK version is 1.0.4402.50; only the x64 loader and the .NET Core/WPF interop assemblies are included. GhostD uses the WebView2 Runtime already installed on Windows.
 
 ## Status
 
-0.9.0 builds on Windows CI as version 0.9.0.0, and synthetic tests cover the taskbar state/trigger/rule model (89 checks), wallpaper playlists and watchdog (88 checks) and the existing Workspaces suite (26 checks). Real-desktop checks for the new taskbar states, Search, Task View, Any-window, app rules, helper restore, multi-display playlist rotation and failure retry are **NOT RUN** on this build because no isolated desktop session was available; see [release verification](docs/RELEASE-VERIFICATION.md). Earlier builds were exercised on one 1920×1080 laptop at 125% scaling; touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
+0.9.1 builds on Windows CI as version 0.9.1.0, and synthetic tests cover the taskbar state/trigger/rule model (89 checks), wallpaper playlists and watchdog (88 checks) and the existing Workspaces suite (26 checks). The installer smoke test checks the setup version, checksum, silent per-user install, installed files, desktop and Start Menu shortcuts, the hidden startup entry, runnable `--startup`/`--exit` and full uninstall cleanup. Real-desktop checks for the installer wizard, Windows sign-in startup, the taskbar states, Search, Task View, Any-window, app rules, helper restore, multi-display playlist rotation and failure retry are **NOT RUN** on this build because no isolated desktop session was available; see [release verification](docs/RELEASE-VERIFICATION.md). Earlier builds were exercised on one 1920×1080 laptop at 125% scaling; touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
 
 ## License
 

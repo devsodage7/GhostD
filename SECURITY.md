@@ -30,7 +30,21 @@ advisory unless you ask to stay anonymous.
 
 ghost|D is a local desktop program, not a service.
 
-- It runs as the signed-in user and does not install a Windows service.
+- It runs as the signed-in user and does not install a Windows service. The
+  optional installer is per-user too: it never asks for administrator rights.
+- The installer copies program files to `%LOCALAPPDATA%\Programs\GhostD` (or
+  the chosen folder), adds Desktop and Start Menu shortcuts, and registers an
+  Apps uninstall entry. With **Start with Windows** enabled (default), it
+  sets one `HKCU\...\CurrentVersion\Run` value for
+  `"<install folder>\GhostD.exe" --startup`. Uninstall removes all of these.
+- At sign-in, `--startup` starts ghost|D in the tray with its desktop surfaces
+  and no Studio window. `--exit` asks a running copy to quit cleanly; the
+  installer and uninstaller call it so files are not replaced underneath a
+  running app. Neither switch changes other programs or adds services, tasks
+  or machine-wide keys.
+- Release files are not code-signed yet. Check the SHA-256 hash against the
+  release's `GHOSTD-<version>-SHA256SUMS.txt` before running a download, and
+  expect Windows SmartScreen to warn about an unknown publisher.
 - Settings and imported content are read from paths the user chooses.
 - Archive imports are checked before files are written.
 - Web wallpapers run inside the installed WebView2 Runtime. A page can make

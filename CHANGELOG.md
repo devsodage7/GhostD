@@ -3,6 +3,47 @@
 Notable changes to ghost|D. The project follows a simple `0.x` version scheme
 while the desktop surfaces are still being tested on more hardware.
 
+## 0.9.1 - 2026-12-18
+
+### Added
+
+- **Windows installer:** `GhostD-Setup-0.9.1.exe` is a per-user Inno Setup
+  installer with no administrator prompt. It installs to
+  `%LOCALAPPDATA%\Programs\GhostD`, adds Start Menu shortcuts and an Apps
+  uninstall entry, and has **Start with Windows** and **desktop shortcut**
+  options enabled by default. It can launch ghost|D at the end of setup. The
+  portable ZIP remains available.
+- **Hidden startup:** `GhostD.exe --startup` starts in the tray and draws
+  widgets, bar, dock and wallpaper without opening the Studio window. Launching
+  ghost|D normally, or from the tray, opens Studio. `GhostD.exe --exit` asks a
+  running copy to quit cleanly; the installer and uninstaller use it before
+  replacing or removing files.
+- **Uninstall:** Settings → Apps or the Start Menu shortcut removes program
+  files, shortcuts, the Apps entry and the `HKCU` Run value while keeping
+  settings in `%LOCALAPPDATA%\GhostD`.
+
+### Changed
+
+- **Bar and dock menus:** right-click menus on desktop surfaces now use the
+  liquid-glass surface style in both light and dark themes instead of the
+  stock opaque WPF menu.
+- Engine, profile and dependencies are unchanged from 0.9.0; existing
+  `desk.xml`, `bar-dock.xml` and `wallpapers.xml` load as before.
+
+### Safety and compatibility
+
+- The only startup change is one `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+  value written by the installer, and only when **Start with Windows** is
+  selected. No service, scheduled task, machine-wide key or elevation is used.
+  The setup is silent-installable (`/VERYSILENT`, `/MERGETASKS`, `/DIR`).
+- Installer smoke test covers silent install, installed files, shortcuts, Run
+  value, `--startup`/`--exit` on CI and uninstall cleanup. The interactive
+  setup wizard, real sign-in startup, real-desktop taskbar and wallpaper
+  checks remain **NOT RUN** in an isolated profile; see
+  `docs/RELEASE-VERIFICATION.md`.
+- Release binaries are not code-signed. Verify the SHA-256 lines in
+  `GHOSTD-0.9.1-SHA256SUMS.txt`.
+
 ## 0.9.0 - 2026-12-18
 
 ### Added

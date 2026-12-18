@@ -17,6 +17,25 @@ ghost|D keeps its data on your PC.
 Wallpaper files, imported skins and pinned apps stay at their original paths.
 GhostD does not copy them into a cloud account or upload them.
 
+## Installer and startup
+
+The optional installer writes only per-user entries:
+
+- Program files in `%LOCALAPPDATA%\Programs\GhostD` (or the folder chosen with
+  `/DIR`), plus a Desktop shortcut and Start Menu shortcuts for ghost|D and
+  its uninstaller.
+- An uninstall entry under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` so ghost|D appears
+  in Windows Settings → Apps.
+- With **Start with Windows** ticked (the default), one value named `GhostD`
+  under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, containing
+  `"<install folder>\GhostD.exe" --startup`. It starts ghost|D in the tray at
+  sign-in; nothing is added to scheduled tasks, services or other users.
+
+Uninstalling removes the program files, shortcuts, uninstall entry and that
+Run value. The installer and GhostD make no network request to check for
+updates.
+
 ## Network access
 
 GhostD has no telemetry, analytics, advertising or update service. It makes a
@@ -48,6 +67,7 @@ site in the default browser; it is not an automatic network request.
 
 ## Removing your data
 
-Quit GhostD, delete `GhostD.exe`, then remove `%LOCALAPPDATA%\GhostD`. Imported
-skins, wallpapers and pinned apps are not deleted by that step; remove those
-files yourself if you no longer need them.
+Uninstall ghost|D if you used the installer, or quit it and delete
+`GhostD.exe` for the portable build. Then remove `%LOCALAPPDATA%\GhostD`.
+Imported skins, wallpapers and pinned apps are not deleted by that step;
+remove those files yourself if you no longer need them.
