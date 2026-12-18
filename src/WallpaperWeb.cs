@@ -92,7 +92,7 @@ namespace GhostD
         private readonly WallpaperItem item;
         private readonly Action ready;
         private readonly Action<string> failed;
-        private readonly bool local, video;
+        private readonly bool local, video, keepVideoVisibleWhenPaused;
         private readonly string host, playerHost, playerUrl;
         private bool loaded, disposed, paused = true, playbackSet;
         private int level, playbackChange;
@@ -101,11 +101,12 @@ namespace GhostD
         private byte[] playerPage;
         private Uri target;
 
-        internal WallpaperWeb(WallpaperItem item, Action ready, Action<string> failed)
+        internal WallpaperWeb(WallpaperItem item, Action ready, Action<string> failed, bool keepVideoVisibleWhenPaused)
         {
             this.item = item;
             this.ready = ready;
             this.failed = failed;
+            this.keepVideoVisibleWhenPaused = keepVideoVisibleWhenPaused;
             local = item.Kind != WallpaperKind.Link;
             Uri url;
             video = item.Kind == WallpaperKind.Video ||
@@ -135,7 +136,9 @@ namespace GhostD
             try
             {
                 if (environment == null || environment.IsFaulted || environment.IsCanceled) environment = CreateEnvironment();
-                await browser.EnsureCoreWebView2Async(await environment);
+                var webEnvironment = await environment;
+                if (disposed) return;
+                await browser.EnsureCoreWebView2Async(webEnvironment);
                 if (disposed) return;
                 var core = browser.CoreWebView2;
                 core.IsMuted = true;
@@ -333,7 +336,8 @@ namespace GhostD
                 if (!core.IsSuspended)
                     await core.ExecuteScriptAsync("window.ghostPlayback && ghostPlayback(" + (pause ? "true" : "false") +
                         "," + (volume / 100d).ToString(CultureInfo.InvariantCulture) + ")");
-                if (!pause || disposed || edit != playbackChange || core.IsSuspended) return;
+                // Local videos that replace WPF still need to seek and change fit while paused.
+                if (keepVideoVisibleWhenPaused || !pause || disposed || edit != playbackChange || core.IsSuspended) return;
                 try
                 {
                     using (var frame = new MemoryStream())

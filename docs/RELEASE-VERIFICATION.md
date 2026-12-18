@@ -9,8 +9,8 @@ taskbar, Workspaces and playlist checks; none of that behaviour changed here.
 
 Local videos of 1440p and larger (`.mp4`, `.m4v`, `.mov`) now render through the
 existing WebView2 video path. Smaller videos stay on WPF `MediaPlayer`. A
-missing WebView2 Runtime, a decode error, a player failure before first frame,
-or a ten-second startup timeout switches that wallpaper to the native player.
+missing WebView2 Runtime, a decode or player failure, or a ten-second
+startup timeout switches that wallpaper to the native player.
 
 ## Evidence gathered on the development laptop (Windows 11)
 
@@ -25,7 +25,8 @@ or a ten-second startup timeout switches that wallpaper to the native player.
 | Synthetic checks | `/warnaserror` build passes; Test-Wallpapers 105 checks, Test-Taskbar 89 checks, Test-Workspaces 26 checks pass |
 | Windows CI | Build workflow on the release SHA |
 | Real desktop playback through the new GhostD build | **NOT RUN** in an isolated session; probes used a standalone WPF/WebView2 harness on the same machine and runtime |
-| Native fallback after WebView2 failure or timeout | **NOT RUN** interactively |
+| Isolated playback using the compiled GhostD renderer | 3840×2160 playback, volume, pause, seek to 50%, Fit, paused PNG capture and resume passed in an off-screen window |
+| Native fallback | Simulated browser failure after playback switched to the native player. Missing runtime and ten-second timeout **NOT RUN** |
 | Installer wizard, sign-in startup and prior 0.9.1 desktop gates | Still **NOT RUN** as recorded for 0.9.1 |
 
 ## Acceptance for this release

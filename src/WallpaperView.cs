@@ -147,33 +147,18 @@ namespace GhostD
 
         private void OpenWeb(bool allowNativeFallback)
         {
-            WallpaperWeb viewer = null;
-            Action<string> onFailed = Failed;
-            Action onReady = Loaded;
-            if (allowNativeFallback)
-            {
-                onReady = delegate
-                {
-                    StopWebFallback();
-                    Loaded();
-                };
-                onFailed = QueueFallback;
-            }
-            viewer = new WallpaperWeb(Item, onReady, onFailed);
+            Action<string> onFailed = allowNativeFallback ? (Action<string>)QueueFallback : Failed;
+            var viewer = new WallpaperWeb(Item, Loaded, onFailed, keepVideoVisibleWhenPaused: allowNativeFallback);
             web = viewer;
             Root.Children.Add(viewer.Control);
             if (allowNativeFallback)
             {
                 webFallback = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
-                webFallback.Tick += delegate
-                {
-                    StopWebFallback();
-                    FallbackVideo(viewer);
-                };
+                webFallback.Tick += delegate { FallbackVideo(viewer); };
                 webFallback.Start();
             }
-            viewer.Open();
             viewer.Fit(image.Stretch);
+            viewer.Open();
         }
 
         // The failed callback can fire inside a WebView2 event. Queue the swap
@@ -198,23 +183,23 @@ namespace GhostD
 
         private void FallbackVideo(WallpaperWeb failedPlayer)
         {
-            StopWebFallback();
             if (disposed || web != failedPlayer) return;
-            if (Ready)
-            {
-                Failed("The web video renderer stopped.");
-                return;
-            }
+            StopWebFallback();
+            Ready = false;
             web = null;
-            Root.Children.Remove(failedPlayer.Control);
-            failedPlayer.Dispose();
-            try { OpenVideo(); }
+            try
+            {
+                Root.Children.Remove(failedPlayer.Control);
+                failedPlayer.Dispose();
+                OpenVideo();
+            }
             catch (Exception error) { Failed(error.GetBaseException().Message); }
         }
 
         private void Loaded()
         {
             if (disposed) return;
+            StopWebFallback();
             Ready = true;
             ApplyPlayback();
         }
