@@ -29,6 +29,34 @@ Get the latest portable build from [Releases](https://github.com/devsodage7/Ghos
 - **Taskbar styling:** optional Clear, Acrylic, Opaque and Blur appearances with dynamic rules. Off by default. The helper restores the stock taskbar when styling stops.
 - **Portable settings:** widgets, layouts, wallpapers and bar/dock options live under `%LOCALAPPDATA%\GhostD`. Nothing is written into the Windows installation folder.
 
+## Workspaces
+
+Open **Workspaces** to see the Windows host and its installed WSL distributions.
+Choose **Refresh** for the latest names, states, WSL generations and default
+marker. When WSL cannot report a field reliably, GhostD shows it as unknown.
+
+Select a distribution and choose **Open terminal**, or pin it for quick access
+under **Workspaces** in the GhostD tray menu. Pins survive restart and can
+be removed even after a distribution is uninstalled. A terminal request may
+start that distribution; it does not change the default. Refresh the page to
+check its running state. On a PC without WSL, the other GhostD features work
+normally. GhostD never installs WSL. Use the [official setup guide](https://learn.microsoft.com/windows/wsl/install)
+if you want to set it up yourself.
+
+### Upgrade and rollback
+
+Quit GhostD via the tray. Back up `%LOCALAPPDATA%\GhostD` if you want a
+recovery copy, then extract the verified portable ZIP into a new folder and
+run the new executable. The new `workspaces.xml` is separate from existing
+settings; no profile migration is required. Keep the previous executable
+until you are satisfied. To roll back, quit the new version and run
+[GhostD v0.7.0](https://github.com/devsodage7/GhostD/releases/tag/v0.7.0);
+it ignores the new workspace preferences.
+
+To verify a download, compare the SHA-256 value in the release's checksum
+file with `Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-0.8.0-win-x64.zip`.
+See [release verification](docs/RELEASE-VERIFICATION.md) for checks and limits.
+
 ## Set up a desk
 
 1. Switch on the widgets you want. Select a name to get its controls.
@@ -110,7 +138,7 @@ The [Microsoft WebView2 SDK notice](src/web/LICENSE.txt) is included in the sour
 
 ## Status
 
-0.7.0 is the first public build. It has been exercised on one 1920×1080 laptop at 125% scaling, including the bar, dock, wallpaper, skin import and taskbar helper. Multi-monitor layouts, touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
+The first public build, 0.7.0, was exercised on one 1920×1080 laptop at 125% scaling, including the bar, dock, wallpaper, skin import and taskbar helper. Multi-monitor layouts, touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
 
 ## License
 

@@ -10,8 +10,10 @@ using System.Windows.Markup;
 [assembly: AssemblyProduct("ghost|D")]
 [assembly: AssemblyCompany("Devraj Sodage")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Devraj Arun Sodage")]
-[assembly: AssemblyDescription("Desktop widgets, wallpapers and taskbar styling")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyDescription("Desktop widgets, wallpapers, taskbar styling and workspaces")]
+[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyFileVersion("0.8.0.0")]
+[assembly: AssemblyInformationalVersion("0.8.0")]
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace GhostD

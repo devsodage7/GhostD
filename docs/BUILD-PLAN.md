@@ -70,3 +70,16 @@ Coverage target includes images, GIF, video, HTML and supported streams; duplica
 8. **Safety:** default off. Launch only after a click. Never hide Explorer's taskbar, delete files, terminate apps, install hooks or change startup settings. Release the top strip on disable and shutdown. Fullscreen apps and the screen saver take priority.
 9. **Quality:** check both studio sizes, preview timeout, display scaling, bar reservation and release, auto-hide, pin order, running app activation, relative window layouts, persistence and existing desktop profiles.
 10. **Distinctive choices:** preview without moving maximized apps, share focus and music controls with the existing widgets, and keep ScreenStats clear of the bar without rewriting its saved position. Each avoids a second setup or undo step.
+
+## GhostD 0.8: Workspaces and WSL
+
+1. **UI and design:** Add Workspaces to the Studio navigation. Use the existing charcoal controls and keyboard focus. Keep host information, enrolled distributions, favourites and status in one scrollable column.
+2. **Frontend:** WPF owns selection, text status, the last refresh time and a cancellation token for each visible visit. It ignores obsolete results and never polls once the page is hidden. The tray uses saved favourites without discovering distributions until a person clicks one.
+3. **Local backend:** Read CPU, physically installed memory and free space on the Windows system volume on demand. Treat virtualization support as unknown without a reliable capability signal. Probe only the Windows system WSL executable; separate discovery, parsing, validation, launching and favourites storage.
+4. **Workflow:** Open Workspaces, refresh if needed, choose an installed Linux distribution, then pin it or open its terminal. A saved pin whose distribution is gone can be removed. Explicit launch revalidates the name against a fresh list.
+5. **Technology:** Keep WPF, .NET Framework 4.8, C# 5, x64, Build.ps1 and the single-file executable. Use a separate optional workspaces.xml. Keep the existing layout format, dock pins, widgets, wallpapers and single-instance flow.
+6. **Automation:** Compile and run synthetic backend tests on Windows CI. Build a staging copy; no deployment occurs in CI. Use a disposable Windows profile and authorized disposable distribution for interactive checks.
+7. **Safety:** Use bounded read-only probes, a timeout and cancellation. Never run a shell command assembled from untrusted values, use a path from the profile to find WSL or change Windows/WSL preferences. Do not install or log any distribution names.
+8. **Quality:** Cover missing WSL, empty and localized lists, stale favourites, explicit launch, unchanged default, persistence and hidden-page cancellation. Check Windows UI scaling and legacy features before release.
+9. **Benefits:** Find installed Linux environments without command-line memorization; reopen common environments from the tray; keep using normal GhostD features on a PC without WSL.
+10. **Not in scope:** VM providers, snapshots, resource limits, jobs, file sharing, Mac remotes and GPU-backed guests require separate design and review.

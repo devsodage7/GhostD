@@ -140,6 +140,7 @@ namespace GhostD
 
         private void ShowBarDock()
         {
+            Show("WorkspacesPage", false);
             if (Get<RadioButton>("BarDockTab").IsChecked != true)
             {
                 Get<RadioButton>("BarDockTab").IsChecked = true;

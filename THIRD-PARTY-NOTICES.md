@@ -25,6 +25,12 @@ ghost|D targets the .NET Framework 4.8 runtime supplied with Windows and uses
 Windows SDK headers and libraries when the optional native taskbar helper is
 rebuilt. No Microsoft runtime or SDK is relicensed by this project.
 
+## Workspaces reference
+
+Workspaces calls an existing Microsoft WSL installation, if present. No WSL
+runtime, Linux distribution, third-party launcher or WSM code, assets or
+dependencies are bundled by the feature.
+
 ## Rainmeter skins and wallpaper media
 
 GhostD can import configuration files and media that the user already owns. No
