@@ -3,6 +3,14 @@
 Notable changes to ghost|D. The project follows a simple `0.x` version scheme
 while the desktop surfaces are still being tested on more hardware.
 
+## 0.9.3 - 2026-12-18
+
+### Fixed
+
+- Removed the scrollbar along the right edge of video wallpapers in Fill,
+  Fit and Stretch. The fix applies only to GhostD's built-in video page.
+  Custom web wallpapers keep their own scrolling behaviour.
+
 ## 0.9.2 - 2026-12-18
 
 ### Changed

@@ -207,7 +207,8 @@ namespace GhostD
                         core.WebResourceRequested += LocalRequest;
                     }
                     playerPage = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8>" +
-                        "<style>html,body,video{margin:0;width:100%;height:100%;background:#000}</style>" +
+                        "<style>html,body,video{margin:0;width:100%;height:100%;background:#000}" +
+                        "html,body{overflow:hidden}video{display:block}</style>" +
                         "<video muted loop playsinline autoplay style=\"object-fit:cover\" " +
                         "onloadeddata=\"chrome.webview.postMessage('video-ready')\" " +
                         "onerror=\"chrome.webview.postMessage('video-error')\" src=\"" +

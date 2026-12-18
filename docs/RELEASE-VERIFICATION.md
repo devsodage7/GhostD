@@ -1,4 +1,15 @@
-# Release verification: 0.9.2 video wallpaper memory fix
+# Release verification: 0.9.3 video wallpaper scrollbar
+
+Baseline: [v0.9.2](https://github.com/devsodage7/GhostD/releases/tag/v0.9.2).
+Only the built-in video page changed. The video now occupies its own block
+so the browser leaves no space for text below it. The page clips overflow.
+
+In an off-screen window, the compiled player loaded a 3840×2160 MP4.
+Fill, Fit and Stretch each reported zero pixels of overflow and zero space
+reserved for scrollbars on both axes. The test checked the player viewport;
+it did not inspect the user's desktop.
+
+## 0.9.2 video wallpaper memory measurements
 
 Baseline: tag `v0.9.1`, commit
 [`bdc7ec0`](https://github.com/devsodage7/GhostD/commit/bdc7ec0e88548f1b6888982d47164af2aaa7997b).
@@ -36,8 +47,8 @@ startup timeout switches that wallpaper to the native player.
   or environment that forces the native fallback.
 - Compare private memory of `GhostD.exe` plus its `msedgewebview2.exe` children
   before and after applying the 4K wallpaper on the same hardware and profile.
-- Verify `GhostD-Setup-0.9.2.exe`, `GhostD-0.9.2-win-x64.zip` and
-  `GHOSTD-0.9.2-SHA256SUMS.txt` as before.
+- Verify `GhostD-Setup-0.9.3.exe`, `GhostD-0.9.3-win-x64.zip` and
+  `GHOSTD-0.9.3-SHA256SUMS.txt` as before.
 - Synthetic tests and isolated probes do not replace real desktop playback
   checks. Record results on the exact release SHA before considering the
   desktop gate verified.
