@@ -45,7 +45,8 @@ request information a browser would send, including your IP address. GhostD
 does not proxy or log those requests.
 
 The optional native taskbar helper and the sensor readers do not use the
-network.
+network. High-resolution local video wallpapers (1440p and larger) render in
+WebView2 from a local-only page and do not need a network request.
 
 ## Sensors and taskbar rules
 

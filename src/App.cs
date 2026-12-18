@@ -11,9 +11,9 @@ using System.Windows.Markup;
 [assembly: AssemblyCompany("Devraj Sodage")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Devraj Arun Sodage")]
 [assembly: AssemblyDescription("Desktop widgets, wallpapers, taskbar styling and workspaces")]
-[assembly: AssemblyVersion("0.9.1.0")]
-[assembly: AssemblyFileVersion("0.9.1.0")]
-[assembly: AssemblyInformationalVersion("0.9.1")]
+[assembly: AssemblyVersion("0.9.2.0")]
+[assembly: AssemblyFileVersion("0.9.2.0")]
+[assembly: AssemblyInformationalVersion("0.9.2")]
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace GhostD

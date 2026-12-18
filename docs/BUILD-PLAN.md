@@ -109,3 +109,16 @@ Coverage target includes images, GIF, video, HTML and supported streams; duplica
 8. **Safety:** no admin prompt, no service, scheduled task, machine-wide key or network call. Only one `HKCU\...\Run` value is written, only when the startup task is selected; the uninstaller removes it. No settings format change; rollback to 0.9.0 keeps working.
 9. **Quality:** test installer file list, shortcut targets, working directory, Run value, uninstall cleanup and checksum file; keep real wizard, sign-in and interactive upgrade checks marked NOT RUN until an isolated profile is used.
 10. **Distinctive choices:** auto-start is opt-out at setup and starts in the tray without a blank Studio flash; the installer is per-user and needs no admin password; uninstall leaves the user's widgets, wallpapers and pins in place. Each removes a common reason people skip an installer or lose their setup.
+
+## GhostD 0.9.2: lower memory for high-resolution video wallpapers
+
+1. **UI:** no new controls; existing video wallpapers use the lower-memory renderer automatically.
+2. **Frontend:** `WallpaperView` keeps the existing WebView2 video page and fit, seek, pause, volume and capture calls; only the player choice changes.
+3. **Backend:** `VideoChoice` reads MP4/MOV track dimensions from bounded box headers; 1440p and larger `.mp4`, `.m4v` and `.mov` files open in `WallpaperWeb`, with the existing WPF `MediaPlayer` kept for smaller files and as fallback.
+4. **Design:** no visual change. Fill, Fit and Stretch use the same `object-fit` mapping as the existing web-video path; size detection reads only container headers, not picture content.
+5. **Workflow:** the user imports or applies a video as before. Large clips use WebView2 when available; a missing runtime, decode error or ten-second startup timeout switches that wallpaper to the native player.
+6. **Technology:** same C# 5, .NET Framework 4.8, WPF single EXE and bundled WebView2 SDK; no new runtime dependency.
+7. **Automation:** `tests/Test-Wallpapers.ps1` now compiles `VideoChoice` and runs 17 header and selection checks; isolated probes compared private memory of the native and WebView2 paths on the same 4K clips.
+8. **Safety:** the header reader uses bounded reads and box counts, rejects truncated input and never reads media payloads; the WebView2 path keeps the existing local-only request filter and sandbox settings.
+9. **Quality:** build, 105 wallpaper checks, 89 taskbar checks and 26 Workspaces checks pass locally; real desktop playback through the new path and the fallback timeout are recorded as NOT RUN in `docs/RELEASE-VERIFICATION.md`.
+10. **Distinctive choices:** the memory saving applies only to the heavy 1440p+ case instead of moving every video wallpaper into a browser engine; a fallback chain (WebView2, native player, existing watchdog retry) avoids work loss; the MP4 header reader needs no external tools or second copy of the video.

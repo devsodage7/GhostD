@@ -27,6 +27,7 @@ namespace GhostD
         private WallpaperProgram program;
         private readonly string programApproval;
         private DispatcherTimer motion;
+        private DispatcherTimer webFallback;
         private Ellipse light;
         private double phase;
         private bool paused = true, disposed, opened;
@@ -54,9 +55,11 @@ namespace GhostD
                     Root.Children.Add(program);
                     Loaded();
                 }
+                else if (Item.Kind == WallpaperKind.Video && VideoChoice.PreferBrowser(Item.Source))
+                    OpenWeb(true);
                 else if (Item.Kind == WallpaperKind.Web || Item.Kind == WallpaperKind.Link || Item.Kind == WallpaperKind.Shader ||
                     (Item.Kind == WallpaperKind.Video && BrowserVideo(Item.Source)))
-                    OpenWeb();
+                    OpenWeb(false);
                 else if (Item.Kind == WallpaperKind.Video) OpenVideo();
                 else
                 {
@@ -142,12 +145,71 @@ namespace GhostD
             video.Open(new Uri(Item.Source));
         }
 
-        private void OpenWeb()
+        private void OpenWeb(bool allowNativeFallback)
         {
-            web = new WallpaperWeb(Item, Loaded, Failed);
-            Root.Children.Add(web.Control);
-            web.Open();
-            web.Fit(image.Stretch);
+            WallpaperWeb viewer = null;
+            Action<string> onFailed = Failed;
+            Action onReady = Loaded;
+            if (allowNativeFallback)
+            {
+                onReady = delegate
+                {
+                    StopWebFallback();
+                    Loaded();
+                };
+                onFailed = QueueFallback;
+            }
+            viewer = new WallpaperWeb(Item, onReady, onFailed);
+            web = viewer;
+            Root.Children.Add(viewer.Control);
+            if (allowNativeFallback)
+            {
+                webFallback = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+                webFallback.Tick += delegate
+                {
+                    StopWebFallback();
+                    FallbackVideo(viewer);
+                };
+                webFallback.Start();
+            }
+            viewer.Open();
+            viewer.Fit(image.Stretch);
+        }
+
+        // The failed callback can fire inside a WebView2 event. Queue the swap
+        // so the browser control is disposed after that callback has returned.
+        private void QueueFallback(string problem)
+        {
+            WallpaperWeb viewer = web;
+            if (disposed || viewer == null) return;
+            try
+            {
+                Root.Dispatcher.BeginInvoke(new Action(delegate { FallbackVideo(viewer); }));
+            }
+            catch (InvalidOperationException) { }
+        }
+
+        private void StopWebFallback()
+        {
+            if (webFallback == null) return;
+            webFallback.Stop();
+            webFallback = null;
+        }
+
+        private void FallbackVideo(WallpaperWeb failedPlayer)
+        {
+            StopWebFallback();
+            if (disposed || web != failedPlayer) return;
+            if (Ready)
+            {
+                Failed("The web video renderer stopped.");
+                return;
+            }
+            web = null;
+            Root.Children.Remove(failedPlayer.Control);
+            failedPlayer.Dispose();
+            try { OpenVideo(); }
+            catch (Exception error) { Failed(error.GetBaseException().Message); }
         }
 
         private void Loaded()
@@ -242,6 +304,7 @@ namespace GhostD
         {
             if (disposed) return;
             disposed = true;
+            StopWebFallback();
             if (motion != null) motion.Stop();
             if (video != null) video.Close();
             if (gif != null) gif.Dispose();

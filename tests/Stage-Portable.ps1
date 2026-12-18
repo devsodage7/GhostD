@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$version = '0.9.1'
+$version = '0.9.2'
 $source = (Resolve-Path -LiteralPath $Executable).Path
 if ([Diagnostics.FileVersionInfo]::GetVersionInfo($source).FileVersion -ne "$version.0") {
     throw "The executable is not GhostD $version.0."

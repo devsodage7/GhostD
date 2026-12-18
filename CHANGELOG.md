@@ -3,6 +3,31 @@
 Notable changes to ghost|D. The project follows a simple `0.x` version scheme
 while the desktop surfaces are still being tested on more hardware.
 
+## 0.9.2 - 2026-12-18
+
+### Changed
+
+- **Lower memory for high-resolution video wallpapers:** 1440p and larger
+  `.mp4`, `.m4v` and `.mov` wallpapers now play through the installed WebView2
+  engine instead of WPF's native player. On the development laptop, a 4K clip
+  that used about 850–950 MB of private memory natively used about 390–410 MB
+  across the WebView2 process tree; a 720p clip stayed on the native player at
+  about 240 MB. Fill, Fit and Stretch placement, seeking, pause/resume, volume
+  and capture work through the existing WebView2 video path.
+- **Automatic native fallback:** if WebView2 is missing, cannot decode the
+  file, fails, or does not start within ten seconds, GhostD changes that
+  wallpaper back to the native player instead of failing it. Smaller videos,
+  `.webm`/`.mkv` files and all other wallpaper kinds keep their previous paths.
+- Engine, profile and dependencies are unchanged from 0.9.1; existing
+  `desk.xml`, `bar-dock.xml` and `wallpapers.xml` load as before.
+
+### Safety and compatibility
+
+- The MP4 size reader reads only small header windows with bounded box counts
+  and falls back to the native player for unreadable or unsupported files.
+- No new dependencies, services, registry writes, network calls or profile
+  fields. Synthetic wallpaper coverage now includes 17 video-choice checks.
+
 ## 0.9.1 - 2026-12-18
 
 ### Added

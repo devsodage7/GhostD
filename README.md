@@ -13,16 +13,16 @@ ghost|D is a single `GhostD.exe` built with WPF on .NET Framework 4.8. It does n
 
 Get the latest release from [Releases](https://github.com/devsodage7/GhostD/releases/latest). Both formats contain the same executable:
 
-- **Installer (`GhostD-Setup-0.9.1.exe`)** for a normal Windows install. It runs per user without an admin prompt, installs to `%LOCALAPPDATA%\Programs\GhostD`, adds Start Menu shortcuts, enables **Start with Windows** and a **desktop shortcut** by default, and registers an uninstaller under **Settings → Apps**. Both default options can be unticked during setup. The last page can launch ghost|D straight away.
-- **Portable ZIP (`GhostD-0.9.1-win-x64.zip`)** to unzip and run `GhostD.exe` from any folder, with no installation or startup entry.
+- **Installer (`GhostD-Setup-0.9.2.exe`)** for a normal Windows install. It runs per user without an admin prompt, installs to `%LOCALAPPDATA%\Programs\GhostD`, adds Start Menu shortcuts, enables **Start with Windows** and a **desktop shortcut** by default, and registers an uninstaller under **Settings → Apps**. Both default options can be unticked during setup. The last page can launch ghost|D straight away.
+- **Portable ZIP (`GhostD-0.9.2-win-x64.zip`)** to unzip and run `GhostD.exe` from any folder, with no installation or startup entry.
 
-The release also includes `GHOSTD-0.9.1-SHA256SUMS.txt` for both downloads. The installer is built with Inno Setup 6.7.3.
+The release also includes `GHOSTD-0.9.2-SHA256SUMS.txt` for both downloads. The installer is built with Inno Setup 6.7.3.
 
 ### Requirements
 
 - Windows 10 or Windows 11, x64.
 - .NET Framework 4.8, included with current Windows releases.
-- Microsoft Edge WebView2 Runtime for HTML, web-video and shader wallpapers. It is already present on most Windows 11 systems.
+- Microsoft Edge WebView2 Runtime for HTML, web-video and shader wallpapers, and for 1440p or larger local video wallpapers. It is already present on most Windows 11 systems; if it is missing, large videos fall back to the Windows media player.
 - No Rainmeter, ScreenStats or wallpaper-engine runtime is required.
 
 ## What it does
@@ -66,9 +66,9 @@ install or upgrade. The portable ZIP works the same way: extract it into a
 fresh folder and run the new executable. Keep the previous executable or
 installer until you are satisfied.
 
-0.9.1 changes no profile format. It reads existing 0.9.0 `desk.xml`,
+0.9.2 changes no profile format. It reads existing 0.9.1 and 0.9.0 `desk.xml`,
 `wallpapers.xml` and `bar-dock.xml` unchanged. For a clean rollback, uninstall
-0.9.1 and extract the previous portable ZIP of your choice; your settings stay
+0.9.2 and extract the previous portable ZIP of your choice; your settings stay
 in place. If you only used the portable ZIP, just run the older `GhostD.exe`.
 
 To uninstall an installed copy, open **Settings → Apps → Installed apps →
@@ -78,8 +78,8 @@ files, shortcuts, Apps entry and startup value. Your `%LOCALAPPDATA%\GhostD`
 settings stay unless you delete that folder yourself.
 
 To verify a download, compare its SHA-256 hash with the matching line in
-`GHOSTD-0.9.1-SHA256SUMS.txt`, for example
-`Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-Setup-0.9.1.exe`.
+`GHOSTD-0.9.2-SHA256SUMS.txt`, for example
+`Get-FileHash -Algorithm SHA256 -LiteralPath .\GhostD-Setup-0.9.2.exe`.
 Release builds are not code-signed yet, so Windows SmartScreen may show an
 unknown-publisher prompt; the checksum lets you confirm the file came from
 this release. See [release verification](docs/RELEASE-VERIFICATION.md) for
@@ -88,7 +88,7 @@ checks and limits.
 #### Silent install
 
 For a scripted per-user install, run
-`GhostD-Setup-0.9.1.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
+`GhostD-Setup-0.9.2.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
 Add `/MERGETASKS="!desktopicon,!autostart"` to skip the desktop shortcut or
 the startup entry, or `/DIR="D:\Apps\GhostD"` to choose another folder.
 `/LOG="install.log"` writes an Inno Setup log. The uninstaller accepts the
@@ -147,7 +147,7 @@ the saved switch.
   window facts through Windows window queries and process names. Window
   titles stay in memory and are never logged; only text you type into a rule
   is saved in `desk.xml`.
-- **Limit:** the 0.9.1 desktop checks for these taskbar states, Search, Task View,
+- **Limit:** real-desktop checks for these taskbar states, Search, Task View,
   Any-window, app rules and helper restore remain **NOT RUN**; CI covers the
   model, triggers and rules with synthetic window facts. See
   [release verification](docs/RELEASE-VERIFICATION.md).
@@ -178,7 +178,7 @@ Settings and named layouts live in `%LOCALAPPDATA%\GhostD\desk.xml`. Export a `.
 4. **Display playlist** rotates the selected display on its own interval (1, 5, 15, 30 or 60 minutes; **Playlist off** by default). With **Per display** placement each display has its own playlist; **Duplicate** shares one playlist and **Span** keeps one playlist across the spanned desktop. Choose a library item, press **Add selected**, reorder with **Up**/**Down** or remove it, and tick **Shuffle order** for a seeded deterministic shuffle. A playlist holds up to 32 wallpapers and there are up to 16 playlist slots.
 5. Rotation advances only while the wallpaper is playing and not paused, locked, on battery with that rule on, or paused by an app rule. Items whose file is missing are skipped, a display whose next item is already showing is not reloaded, and only the display that changes is refreshed. Windowed app wallpapers and the built-in scene cannot join a playlist. A failed wallpaper player keeps its error message, retries once after two seconds unless paused or off, then stops retrying.
 
-Pictures, GIFs and Windows-supported video formats work locally. Local HTML, HTTPS pages, direct web-video links and single-pass `.frag` shaders use the installed Microsoft Edge WebView2 Runtime. GLSL files use `mainImage`, `iResolution`, `iTime`, `iFrame` and `iMouse`. Trusted local HTML and shaders can opt in to the `ghostd:pointer` event or `ghostd:readings` (time, CPU, GPU, RAM and audio peak). Local web projects should keep their assets in the same folder. Media decoding and site playback depend on the installed codecs and the site.
+Pictures, GIFs and Windows-supported video formats work locally. Local videos of 1440p or larger (`.mp4`, `.m4v`, `.mov`) play through the installed Microsoft Edge WebView2 Runtime, which uses much less memory for 4K decoding than the native WPF player; smaller videos stay on the native player. If the browser engine is missing, cannot decode the file or does not start within ten seconds, the same video switches back to the native player automatically. Local HTML, HTTPS pages, direct web-video links, `.webm`/`.mkv` videos and single-pass `.frag` shaders use WebView2 as well. GLSL files use `mainImage`, `iResolution`, `iTime`, `iFrame` and `iMouse`. Trusted local HTML and shaders can opt in to the `ghostd:pointer` event or `ghostd:readings` (time, CPU, GPU, RAM and audio peak). Local web projects should keep their assets in the same folder. Media decoding and site playback depend on the installed codecs and the site.
 
 **Add app** supports a trusted, normal windowed EXE. It asks before running the app and closes that instance when the wallpaper stops. Apps cannot run from a ZIP, from the command line, or automatically after restarting GhostD. Video, web and application wallpaper are independent of the existing taskbar switch.
 
@@ -210,17 +210,17 @@ To build the installer, install [Inno Setup](https://jrsoftware.org/isdl.php) 6.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Installer.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging
 ```
 
-This writes `staging\GhostD-Setup-<version>.exe` from `installer\GhostD.iss` and `installer\GhostD.ico`. Pass `-InnoSetup <path to ISCC.exe>` if the compiler is not on `PATH`, and `-ChecksumFile staging\GHOSTD-0.9.1-SHA256SUMS.txt` to write its SHA-256 line. `tests\Test-Installer.ps1` exercises a silent install, shortcuts, startup value, running `--startup`/`--exit` (with `-LaunchTest`) and uninstall cleanup. It refuses to run if a real GhostD startup entry, shortcut or install is already present.
+This writes `staging\GhostD-Setup-<version>.exe` from `installer\GhostD.iss` and `installer\GhostD.ico`. Pass `-InnoSetup <path to ISCC.exe>` if the compiler is not on `PATH`, and `-ChecksumFile staging\GHOSTD-0.9.2-SHA256SUMS.txt` to write its SHA-256 line. `tests\Test-Installer.ps1` exercises a silent install, shortcuts, startup value, running `--startup`/`--exit` (with `-LaunchTest`) and uninstall cleanup. It refuses to run if a real GhostD startup entry, shortcut or install is already present.
 
-The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. 0.9.1 does not change it. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
+The native taskbar helper is already built and included as `src\native\GhostDTaskbar-0.4.dll`. 0.9.2 does not change it. Rebuilding it is only needed when its C++ source changes. `src\native\build.ps1` expects `zig.exe` and `cppwinrt.exe`; set `GHOSTD_ZIG` and `GHOSTD_CPPWINRT`, or pass `-Zig` and `-CppWinrt`.
 
-The synthetic test scripts run without a desktop: `tests\Test-Workspaces.ps1`, `tests\Test-Taskbar.ps1` and `tests\Test-Wallpapers.ps1`. CI runs all three, builds and checks the staged portable ZIP, compiles the installer and runs the installer smoke test, including a hidden `--startup` launch followed by `--exit`. Real desktop sign-in and interactive installer acceptance for 0.9.1 still need an isolated Windows profile; see [release verification](docs/RELEASE-VERIFICATION.md).
+The synthetic test scripts run without a desktop: `tests\Test-Workspaces.ps1`, `tests\Test-Taskbar.ps1` and `tests\Test-Wallpapers.ps1`. CI runs all three, builds and checks the staged portable ZIP, compiles the installer and runs the installer smoke test, including a hidden `--startup` launch followed by `--exit`. Real desktop sign-in and interactive installer acceptance for 0.9.2 still need an isolated Windows profile; see [release verification](docs/RELEASE-VERIFICATION.md).
 
 The [Microsoft WebView2 SDK notice](src/web/LICENSE.txt) is included in the source and embedded in the executable. The SDK version is 1.0.4402.50; only the x64 loader and the .NET Core/WPF interop assemblies are included. GhostD uses the WebView2 Runtime already installed on Windows.
 
 ## Status
 
-0.9.1 builds on Windows CI as version 0.9.1.0, and synthetic tests cover the taskbar state/trigger/rule model (89 checks), wallpaper playlists and watchdog (88 checks) and the existing Workspaces suite (26 checks). The installer smoke test checks the setup version, checksum, silent per-user install, installed files, desktop and Start Menu shortcuts, the hidden startup entry, runnable `--startup`/`--exit` and full uninstall cleanup. Real-desktop checks for the installer wizard, Windows sign-in startup, the taskbar states, Search, Task View, Any-window, app rules, helper restore, multi-display playlist rotation and failure retry are **NOT RUN** on this build because no isolated desktop session was available; see [release verification](docs/RELEASE-VERIFICATION.md). Earlier builds were exercised on one 1920×1080 laptop at 125% scaling; touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
+0.9.2 builds on Windows CI as version 0.9.2.0, and synthetic tests cover the taskbar state/trigger/rule model (89 checks), wallpaper playlists, watchdog and video player choice (105 checks) and the existing Workspaces suite (26 checks). The installer smoke test checks the setup version, checksum, silent per-user install, installed files, desktop and Start Menu shortcuts, the hidden startup entry, runnable `--startup`/`--exit` and full uninstall cleanup. For the 4K video memory change, isolated probes on the development laptop measured the native player at about 850–950 MB private memory for a 4K clip versus about 390–410 MB across the WebView2 process tree for the same file; real desktop playback through the new WebView2 route was not exercised in an isolated test session. Real-desktop checks for the installer wizard, Windows sign-in startup, the taskbar states, Search, Task View, Any-window, app rules, helper restore, multi-display playlist rotation, failure retry and the native fallback timeout are **NOT RUN** on this build because no isolated desktop session was available; see [release verification](docs/RELEASE-VERIFICATION.md). Earlier builds were exercised on one 1920×1080 laptop at 125% scaling; touch, Narrator traversal and an Explorer restart while taskbar styling is active still need hardware testing.
 
 ## License
 

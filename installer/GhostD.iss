@@ -2,7 +2,7 @@
 ; Build from the repository root with Build-Installer.ps1.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.1"
+  #define AppVersion "0.9.2"
 #endif
 #ifndef Version4
   #define Version4 AppVersion + ".0"

@@ -8,8 +8,8 @@ New-Item -ItemType Directory -Path $folder | Out-Null
 try {
     $testExe = Join-Path $folder 'WallpaperTests.exe'
     $inputs = @((Join-Path $root 'src\WallpaperPlaylist.cs'), (Join-Path $root 'src\WallpaperWatchdog.cs'),
-        (Join-Path $root 'src\WallpaperLibrary.cs'), (Join-Path $PSScriptRoot 'WallpaperTests.cs'),
-        (Join-Path $PSScriptRoot 'TestFiles.cs'))
+        (Join-Path $root 'src\WallpaperLibrary.cs'), (Join-Path $root 'src\VideoChoice.cs'),
+        (Join-Path $PSScriptRoot 'WallpaperTests.cs'), (Join-Path $PSScriptRoot 'TestFiles.cs'))
     $references = @('System.Core','System.Xml','System.Web.Extensions','System.IO.Compression',
         'System.IO.Compression.FileSystem') | ForEach-Object { "/reference:$framework\$_.dll" }
     & $compiler /nologo /target:exe /platform:x64 /langversion:5 /codepage:65001 /warnaserror /main:GhostD.WallpaperTests @references "/out:$testExe" @inputs

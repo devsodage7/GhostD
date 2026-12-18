@@ -49,7 +49,9 @@ ghost|D is a local desktop program, not a service.
 - Archive imports are checked before files are written.
 - Web wallpapers run inside the installed WebView2 Runtime. A page can make
   network requests like any browser page; only add sites and local files you
-  trust.
+  trust. High-resolution local videos (1440p and larger `.mp4`, `.m4v`,
+  `.mov`) also render in WebView2, but from a local-only virtual host behind
+  the existing request filter; GhostD adds no remote URL for them.
 - Application wallpapers launch a local `.exe` only after an explicit
   confirmation. The launched process is closed when that wallpaper stops.
 - Taskbar styling is off by default. The native helper is only loaded while

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Xml.Serialization;
 
 namespace GhostD
@@ -520,6 +521,133 @@ namespace GhostD
                 "clear forgets every target when wallpapers stop");
         }
 
+        private static byte[] Ascii(string value) { return Encoding.ASCII.GetBytes(value); }
+
+        private static byte[] Join(params byte[][] parts)
+        {
+            int length = 0;
+            foreach (var part in parts) length += part.Length;
+            var bytes = new byte[length];
+            int at = 0;
+            foreach (var part in parts)
+            {
+                Buffer.BlockCopy(part, 0, bytes, at, part.Length);
+                at += part.Length;
+            }
+            return bytes;
+        }
+
+        private static void WriteUInt32(byte[] bytes, int offset, uint value)
+        {
+            bytes[offset] = (byte)(value >> 24);
+            bytes[offset + 1] = (byte)(value >> 16);
+            bytes[offset + 2] = (byte)(value >> 8);
+            bytes[offset + 3] = (byte)value;
+        }
+
+        private static byte[] Mp4Box(string type, params byte[][] parts)
+        {
+            int length = 8;
+            foreach (var part in parts) length += part.Length;
+            var bytes = new byte[length];
+            WriteUInt32(bytes, 0, (uint)length);
+            Buffer.BlockCopy(Ascii(type), 0, bytes, 4, 4);
+            int at = 8;
+            foreach (var part in parts)
+            {
+                Buffer.BlockCopy(part, 0, bytes, at, part.Length);
+                at += part.Length;
+            }
+            return bytes;
+        }
+
+        private static byte[] Tkhd(int version, int width, int height)
+        {
+            var payload = new byte[version == 1 ? 96 : 84];
+            payload[0] = (byte)version;
+            int at = version == 1 ? 88 : 76;
+            WriteUInt32(payload, at, (uint)width << 16);
+            WriteUInt32(payload, at + 4, (uint)height << 16);
+            return Mp4Box("tkhd", payload);
+        }
+
+        private static byte[] Mdat(int payload, bool extended)
+        {
+            byte[] box;
+            if (extended)
+            {
+                box = new byte[16 + payload];
+                WriteUInt32(box, 0, 1);
+                Buffer.BlockCopy(Ascii("mdat"), 0, box, 4, 4);
+                WriteUInt32(box, 8, 0);
+                WriteUInt32(box, 12, (uint)box.Length);
+            }
+            else
+            {
+                box = new byte[8 + payload];
+                WriteUInt32(box, 0, (uint)box.Length);
+                Buffer.BlockCopy(Ascii("mdat"), 0, box, 4, 4);
+            }
+            return box;
+        }
+
+        private static string WriteBytes(string name, byte[] bytes)
+        {
+            string path = Path.Combine(root, Guid.NewGuid().ToString("N") + "-" + name);
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+
+        private static void VideoChoiceSelection()
+        {
+            string fourK = WriteBytes("fourk.mp4", Join(
+                Mp4Box("ftyp", Ascii("isom"), new byte[4], Ascii("isom")),
+                Mp4Box("mdat", new byte[24]),
+                Mp4Box("moov", Mp4Box("trak", Tkhd(0, 3840, 2160)))));
+            int w, h;
+            Check(VideoChoice.TryMp4Size(fourK, out w, out h) && w == 3840 && h == 2160,
+                "MP4 size reader finds 4K dimensions with moov after mdat");
+            Check(VideoChoice.PreferBrowser(fourK),
+                "4K MP4 uses the lower-memory browser video path");
+
+            string fhd = WriteBytes("fhd.mp4", Join(Mp4Box("ftyp", Ascii("mp42")),
+                Mp4Box("moov", Mp4Box("trak", Tkhd(0, 1920, 1080))), Mp4Box("mdat", new byte[8])));
+            Check(VideoChoice.TryMp4Size(fhd, out w, out h) && w == 1920 && h == 1080 && !VideoChoice.PreferBrowser(fhd),
+                "1080p MP4 keeps the lighter native player");
+            Check(VideoChoice.PreferBrowser(WriteBytes("qhd.m4v", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 2560, 1440))))),
+                "1440p video at the threshold uses the browser path");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("below.mp4", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 2560, 1439))))),
+                "video just below 1440p stays on the native player");
+            Check(VideoChoice.PreferBrowser(WriteBytes("v1.mov", Mp4Box("moov", Mp4Box("trak", Tkhd(1, 3840, 2160))))),
+                "version 1 tkhd boxes and .mov files are handled");
+            Check(VideoChoice.PreferBrowser(WriteBytes("UPPER.MP4", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 2560, 1440))))),
+                "extension matching ignores case");
+            string portrait = WriteBytes("portrait.mp4", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 2160, 3840))));
+            Check(VideoChoice.TryMp4Size(portrait, out w, out h) && w == 2160 && h == 3840 && VideoChoice.PreferBrowser(portrait),
+                "portrait 4K video is measured by pixel count");
+            string tracks = WriteBytes("tracks.mp4", Mp4Box("moov",
+                Mp4Box("trak", Tkhd(0, 0, 0)), Mp4Box("trak", Tkhd(0, 3840, 2160)), Mp4Box("trak", Tkhd(0, 1920, 1080))));
+            Check(VideoChoice.TryMp4Size(tracks, out w, out h) && w == 3840 && h == 2160 && VideoChoice.PreferBrowser(tracks),
+                "size reader picks the largest video track and ignores audio tracks");
+            string extended = WriteBytes("extended.mp4", Join(
+                Mp4Box("ftyp", Ascii("isom")), Mdat(40, true), Mp4Box("moov", Mp4Box("trak", Tkhd(0, 3840, 2160)))));
+            Check(VideoChoice.PreferBrowser(extended), "64-bit top-level box sizes are skipped safely");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("clip.webm", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 3840, 2160))))),
+                "WebM stays on the existing browser video route only");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("still.png", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 3840, 2160))))),
+                "non-video extensions never switch to the browser path");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("garbage.mp4", Ascii("not a real mp4 file"))),
+                "unreadable MP4 files stay on the native player");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("empty.mp4", new byte[0])) &&
+                !VideoChoice.PreferBrowser(Path.Combine(root, "missing.mp4")),
+                "empty and missing files never switch to the browser path");
+            Check(!VideoChoice.PreferBrowser(WriteBytes("short.mp4", Mp4Box("moov", Mp4Box("trak", Mp4Box("tkhd", new byte[20]))))),
+                "truncated tkhd boxes fail safely");
+            Check(!VideoChoice.TryMp4Size(WriteBytes("zero.mp4", Mp4Box("moov", Mp4Box("trak", Tkhd(0, 0, 0)))), out w, out h) &&
+                w == 0 && h == 0, "tracks without dimensions report no size");
+            Check(VideoChoice.PreferBrowser(fourK), "video choice is repeatable after earlier files were read");
+        }
+
         private static int Main()
         {
             root = Path.Combine(Path.GetTempPath(), "GhostD-WallpaperTests-" + Guid.NewGuid().ToString("N"));
@@ -534,6 +662,7 @@ namespace GhostD
                 LegacyAndKinds();
                 MalformedXmlAndLimits();
                 WatchdogBoundedRetry();
+                VideoChoiceSelection();
                 return 0;
             }
             catch (Exception error)

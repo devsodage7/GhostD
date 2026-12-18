@@ -41,7 +41,7 @@ jobs:
 
       - name: Test the staged executable and its embedded resources
         shell: powershell
-        run: .\tests\Test-PortableCandidate.ps1 -Zip .\staging\GhostD-0.9.1-win-x64.zip
+        run: .\tests\Test-PortableCandidate.ps1 -Zip .\staging\GhostD-0.9.2-win-x64.zip
 
       - name: Install Inno Setup 6.7.3
         shell: powershell
@@ -58,12 +58,12 @@ jobs:
         shell: powershell
         run: |
           $iscc = Join-Path $env:RUNNER_TEMP 'InnoSetup\ISCC.exe'
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Installer.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging -InnoSetup $iscc -ChecksumFile .\staging\GHOSTD-0.9.1-SHA256SUMS.txt
-          Get-Content .\staging\GHOSTD-0.9.1-SHA256SUMS.txt
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Build-Installer.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging -InnoSetup $iscc -ChecksumFile .\staging\GHOSTD-0.9.2-SHA256SUMS.txt
+          Get-Content .\staging\GHOSTD-0.9.2-SHA256SUMS.txt
 
       - name: Test installer shortcuts, startup entry, hidden start and uninstall
         shell: powershell
-        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Installer.ps1 -Setup .\staging\GhostD-Setup-0.9.1.exe -ChecksumFile .\staging\GHOSTD-0.9.1-SHA256SUMS.txt -LaunchTest
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Test-Installer.ps1 -Setup .\staging\GhostD-Setup-0.9.2.exe -ChecksumFile .\staging\GHOSTD-0.9.2-SHA256SUMS.txt -LaunchTest
 
       - name: Write checksum
         shell: powershell
@@ -78,7 +78,7 @@ jobs:
           path: |
             dist/GhostD.exe
             dist/GhostD.sha256
-            staging/GhostD-Setup-0.9.1.exe
-            staging/GhostD-0.9.1-win-x64.zip
-            staging/GHOSTD-0.9.1-SHA256SUMS.txt
+            staging/GhostD-Setup-0.9.2.exe
+            staging/GhostD-0.9.2-win-x64.zip
+            staging/GHOSTD-0.9.2-SHA256SUMS.txt
           if-no-files-found: error
