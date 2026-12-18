@@ -187,6 +187,7 @@ namespace GhostD
 
         private void ShowLayouts(bool layouts)
         {
+            Show("WorkspacesPage", false);
             Get<RadioButton>(layouts ? "LayoutsTab" : "WidgetsTab").IsChecked = true;
             Get<RadioButton>("TaskbarTab").IsChecked = false;
             Show("DeskPage", true);

@@ -314,6 +314,7 @@
                             <RadioButton x:Name="TaskbarTab" Tag="taskbar" Content="Taskbar" Width="103"/>
                             <RadioButton x:Name="WallpaperTab" Tag="wallpapers" Content="Wallpapers" Width="103"/>
                             <RadioButton x:Name="BarDockTab" Tag="bar-dock" Content="Bar &amp; Dock" Width="108"/>
+                            <RadioButton x:Name="WorkspacesTab" Tag="workspaces" Content="Workspaces" Width="112"/>
                         </StackPanel>
                     </Border>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -799,6 +800,39 @@
                     </DockPanel>
                 </Border>
             </Grid>
+            <ScrollViewer x:Name="WorkspacesPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="28,19,28,20" MaxWidth="850">
+                    <TextBlock Text="Workspaces" Style="{StaticResource Heading}" FontSize="26" Margin="0,0,0,5"/>
+                    <TextBlock Text="Open an installed Linux distribution or keep a favourite in the tray." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                    <Border Background="#1B1D20" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="12" Margin="0,13,0,10">
+                        <StackPanel>
+                            <TextBlock Text="THIS PC" Style="{StaticResource Small}"/>
+                            <TextBlock x:Name="WorkspaceHost" Text="Host information is not loaded." TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <WrapPanel Margin="0,1,0,6">
+                        <Button x:Name="WorkspaceRefresh" Content="Refresh" Margin="0,0,6,3"/>
+                        <Button x:Name="WorkspaceHelp" Content="Microsoft WSL setup help" Style="{StaticResource Flat}" Margin="0,0,0,3"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="WorkspaceRefreshText" Text="Not yet refreshed." Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="WorkspaceStatusText" Text="No results yet." TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,4,0,10"/>
+                    <TextBlock Text="INSTALLED DISTRIBUTIONS" Style="{StaticResource Small}" Margin="0,0,0,5"/>
+                    <ListBox x:Name="WorkspaceInstalled" Height="104" Background="#1B1D20" Foreground="#F4F2EC" BorderBrush="{StaticResource Line}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Installed WSL distributions"/>
+                    <WrapPanel Margin="0,7,0,10">
+                        <Button x:Name="WorkspaceLaunch" Content="Open terminal" Style="{StaticResource Bright}" Margin="0,0,6,3" IsEnabled="False"/>
+                        <Button x:Name="WorkspacePin" Content="Pin to tray" Margin="0,0,6,3" IsEnabled="False"/>
+                    </WrapPanel>
+                    <TextBlock Text="FAVOURITES" Style="{StaticResource Small}" Margin="0,0,0,5"/>
+                    <ListBox x:Name="WorkspaceFavourites" Height="86" Background="#1B1D20" Foreground="#F4F2EC" BorderBrush="{StaticResource Line}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="WSL favourites"/>
+                    <WrapPanel Margin="0,7,0,3">
+                        <Button x:Name="WorkspaceLaunchFavourite" Content="Open favourite" Margin="0,0,6,3" IsEnabled="False"/>
+                        <Button x:Name="WorkspaceRemove" Content="Remove pin" Style="{StaticResource Flat}" IsEnabled="False"/>
+                    </WrapPanel>
+                    <TextBlock Text="Opening a terminal may start the selected distribution. GhostD never changes the default." TextWrapping="Wrap" Style="{StaticResource Hint}"/>
+                </StackPanel>
+            </ScrollViewer>
             <Border Grid.Row="2" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Background="#131416">
                 <DockPanel Margin="23,0,14,0">
                     <Button DockPanel.Dock="Right" Content="Quit" Tag="quit" Style="{StaticResource Flat}" ToolTip="Quit ghost|D and close all widgets"/>

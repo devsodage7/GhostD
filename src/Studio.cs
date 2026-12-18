@@ -64,6 +64,7 @@ namespace GhostD
                 BuildControls();
                 BuildTaskbar();
                 BuildWallpaper();
+                BuildWorkspaceControls();
                 RefreshAppearance(true);
                 UpdateArea();
                 BuildBars();
@@ -158,6 +159,7 @@ namespace GhostD
             menu.Items.Add(taskbarMenu);
             menu.Items.Add(WallpaperTray());
             menu.Items.Add(BarTray());
+            menu.Items.Add(WorkspaceTray());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("Quit ghost|D", null, delegate { Quit(); });
             menu.Opening += delegate
@@ -527,6 +529,7 @@ namespace GhostD
                 case "taskbar": ShowTaskbar(true); break;
                 case "wallpapers": ShowWallpaper(); break;
                 case "bar-dock": ShowBarDock(); break;
+                case "workspaces": ShowWorkspaces(); break;
             }
         }
 
@@ -644,6 +647,7 @@ namespace GhostD
             Exiting = true;
             clock.Stop();
             write.Stop();
+            CloseWorkspaceControls();
             CloseBars();
             CloseSkins();
             CloseWallpaper();

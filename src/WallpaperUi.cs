@@ -160,6 +160,7 @@ namespace GhostD
 
         private void ShowWallpaper()
         {
+            Show("WorkspacesPage", false);
             Get<RadioButton>("WallpaperTab").IsChecked = true;
             Show("DeskPage", false);
             Show("TaskbarPage", false);

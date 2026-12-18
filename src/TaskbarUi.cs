@@ -435,6 +435,7 @@ namespace GhostD
 
         private void ShowTaskbar(bool on)
         {
+            Show("WorkspacesPage", false);
             Get<RadioButton>("TaskbarTab").IsChecked = on;
             Show("DeskPage", !on);
             Show("TaskbarPage", on);
