@@ -28,7 +28,7 @@ jobs:
           "$hash  GhostD.exe" | Set-Content -LiteralPath .\dist\GhostD.sha256 -Encoding ASCII
 
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: GhostD-win-x64
           path: |
