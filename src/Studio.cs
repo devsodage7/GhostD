@@ -449,8 +449,8 @@ namespace GhostD
                 string hex = AccentHex();
                 if (!String.Equals(hex, Taskbar.Tint, StringComparison.OrdinalIgnoreCase))
                 {
-                    Taskbar.Tint = hex;
-                    TaskbarHost.Sync(Taskbar, Previewing);
+                    Taskbar.SetAccent(hex);
+                    TaskbarHost.Sync(Taskbar, Previewing, PreviewState);
                     Changed();
                 }
             }
@@ -551,9 +551,7 @@ namespace GhostD
                 case "widgets": ShowLayouts(false); return;
                 case "layouts": ShowLayouts(true); return;
                 case "tb-swatch":
-                    Taskbar.Tint = button.CommandParameter.ToString();
-                    Taskbar.MatchAccent = false;
-                    ApplyTaskbar(true);
+                    SetTaskbarTint(button.CommandParameter.ToString());
                     return;
                 case "tb-rule-mode":
                     CycleRule(button.CommandParameter.ToString());

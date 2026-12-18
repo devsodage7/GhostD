@@ -257,3 +257,58 @@ manifests at that revision neither declare a package license nor opt in via
 identifies separate terms for upstream components; workspace metadata is
 not a blanket grant. GhostD's implementation uses no WSM code or assets
 and adds no bundled runtime dependency.
+
+## v0.9.0: taskbar states, rules and wallpaper playlists
+
+Documentation and source review, 18 December 2026. Only public LICENSE,
+README and API behaviour were inspected; no upstream installer, executable,
+script or asset was downloaded or run. Pinned revisions:
+
+| Project | Revision | License | Used for |
+| --- | --- | --- | --- |
+| [Lively Wallpaper](https://github.com/lively-community/lively) | [`bbffe033a85e`](https://github.com/lively-community/lively/commit/bbffe033a85e5b4b6f65e127bd01efef72ffa703) | GPL-3.0 (LICENSE verified) | Wallpaper playback and rotation concepts only |
+| [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB) | [`62276f0d1b43`](https://github.com/TranslucentTB/TranslucentTB/commit/62276f0d1b43be03ada0ae90063f2cb95a74c2f3) | GPL-3.0 (repository metadata) | Per-state taskbar appearance, dynamic triggers and app rules concepts only |
+| [WSM](https://github.com/HemantKArya/WSM) | [`400c0a551d4d`](https://github.com/HemantKArya/WSM/commit/400c0a551d4d956388da1bed64a020b72511f811) | No root license file (workspace manifest declares MIT only) | Existing 0.8.0 Workspaces baseline; unchanged in 0.9.0 |
+
+### What was observed and what GhostD does differently
+
+- **Lively Wallpaper (GPL-3.0):** separates a wallpaper library from the
+  active per-monitor playback and lets a playlist rotate items on a timer.
+  GhostD already had a library and a single global `RotateMinutes` timer.
+  0.9.0 adds per-display playlists, seeded order and pause/retry rules written
+  from scratch in GhostD's existing `WallpaperDeck`/`WallpaperUi` style.
+  No Lively code, XAML, icons, strings or plugins were copied; the built-in
+  scene remains GhostD's original ridgeline artwork. Lively's GPL-3.0 terms
+  are not compatible with copying its source into this MIT repository, so
+  only behaviour was studied.
+- **TranslucentTB (GPL-3.0):** exposes a small fixed set of taskbar states
+  (desktop, visible window, maximised, start, search, task view, battery)
+  and rule lists that override appearance per application. GhostD 0.9.0
+  models the same ideas with its own enum, XML schema, resolver, local
+  rule cap (32), validation and UI. Trigger detection uses only the
+  existing `user32` window queries through `GhostDTaskbar-0.4.dll`'s
+  unchanged host protocol; no TranslucentTB binaries, code, assets or
+  registry settings are used or required. Neither project's GPL code enters
+  this repository.
+- **WSM:** re-checked at the same pinned revision; no new upstream
+  behaviour is used in 0.9.0. The workspace manifest still declares MIT
+  without package-level opt-in and no root LICENSE file was found, so no
+  WSM code or assets are bundled.
+
+### Decisions and provenance
+
+1. Keep GhostD MIT and clean-room: implement the observed behaviour with
+   original C# 5 code and no new dependencies, native helper changes,
+   network listeners, registry writes, elevation or Explorer restarts.
+2. Extend `desk.xml` and `wallpapers.xml` additively while keeping the
+   0.8.0 flat taskbar fields and `RotateMinutes` in sync so older profiles
+   load and older builds still read the files.
+3. Bound every new surface: 8 taskbar states, 32 rules with 1–128 character
+   values, 16 playlist slots, 32 items per playlist, one watchdog retry after
+   two seconds, and first-match-wins rule order.
+4. Treat window titles as transient in-memory facts: read only for
+   matching, never logged, and persisted only when the user explicitly types
+   a title into a rule.
+5. Record real-desktop checks for the new taskbar triggers, helper restore
+   and multi-display playlist rotation as `NOT RUN` until an isolated
+   Windows profile is used; CI covers the pure model with synthetic facts.

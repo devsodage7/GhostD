@@ -48,6 +48,7 @@ namespace GhostD
         [XmlAttribute] public string PauseApps;
         [XmlArrayItem("Wallpaper")] public List<WallpaperItem> Library = new List<WallpaperItem>();
         [XmlArrayItem("Display")] public List<WallpaperAssignment> Displays = new List<WallpaperAssignment>();
+        [XmlArrayItem("Playlist")] public List<WallpaperPlaylist> Playlists = new List<WallpaperPlaylist>();
 
         private static readonly XmlSerializer Xml = new XmlSerializer(typeof(WallpaperOptions));
         internal static readonly string PathName = Path.Combine(Files.Folder, "wallpapers.xml");
@@ -79,6 +80,20 @@ namespace GhostD
             RotateMinutes = Math.Max(0, Math.Min(1440, RotateMinutes));
             SaverMinutes = Math.Max(0, Math.Min(120, SaverMinutes));
             PauseApps = WallpaperLibrary.AppList(PauseApps);
+            if (Playlists == null) Playlists = new List<WallpaperPlaylist>();
+            if (Playlists.Count > WallpaperPlaylists.MaxPlaylists)
+                throw new InvalidDataException("The wallpaper profile exceeds its playlist limits.");
+            var libraryIds = new HashSet<string>(Library.Select(item => item.Id), StringComparer.Ordinal);
+            var playlists = new List<WallpaperPlaylist>();
+            var slots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var playlist in Playlists)
+            {
+                if (playlist == null || String.IsNullOrEmpty(playlist.Display) || playlist.Display.Length > 96 ||
+                    !slots.Add(playlist.Display)) continue;
+                playlist.Check(libraryIds);
+                playlists.Add(playlist);
+            }
+            Playlists = playlists;
         }
 
         internal WallpaperItem Find(string id)
@@ -98,6 +113,27 @@ namespace GhostD
             if (Layout != WallpaperLayout.PerDisplay) return;
             Displays.RemoveAll(x => String.Equals(x.Display, display, StringComparison.OrdinalIgnoreCase));
             Displays.Add(new WallpaperAssignment { Display = display, Item = item.Id });
+        }
+
+        internal WallpaperPlaylist PlaylistFor(string slot)
+        {
+            if (String.IsNullOrEmpty(slot)) return null;
+            return Playlists.Find(p => p != null && String.Equals(p.Display, slot, StringComparison.OrdinalIgnoreCase));
+        }
+
+        internal WallpaperPlaylist EnsurePlaylist(string slot)
+        {
+            var playlist = PlaylistFor(slot);
+            if (playlist != null) return playlist;
+            if (Playlists.Count >= WallpaperPlaylists.MaxPlaylists || String.IsNullOrEmpty(slot) || slot.Length > 96) return null;
+            playlist = new WallpaperPlaylist { Display = slot };
+            Playlists.Add(playlist);
+            return playlist;
+        }
+
+        internal bool HasPlaylistRotation()
+        {
+            return Playlists.Any(p => p != null && p.Minutes > 0 && p.Items != null && p.Items.Count > 0);
         }
     }
 

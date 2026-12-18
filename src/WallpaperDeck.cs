@@ -15,7 +15,7 @@ namespace GhostD
         private sealed class Slot : IDisposable
         {
             internal DesktopSurface Player, Incoming;
-            internal string Requested, Failure;
+            internal string Requested, Failure, WatchKey;
             internal long Started;
 
             public void Dispose()
@@ -27,6 +27,8 @@ namespace GhostD
 
         internal readonly WallpaperOptions Options;
         private readonly Dictionary<string, Slot> slots = new Dictionary<string, Slot>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> pauses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly WallpaperWatchdog watchdog = new WallpaperWatchdog();
         private readonly Dictionary<string, string> approvedPrograms = new Dictionary<string, string>();
         private readonly Dispatcher dispatcher;
         private readonly Stopwatch watch = Stopwatch.StartNew();
@@ -56,6 +58,14 @@ namespace GhostD
         internal Forms.Screen[] Screens { get { return screens; } }
         internal bool Locked { get { return locked; } }
         internal int Surfaces { get { return slots.Values.Count(x => x.Player != null); } }
+
+        // Last Tick's pause reason for a display slot, including session lock,
+        // user pause, battery/remote rules and foreground application rules.
+        internal string PauseReason(string display)
+        {
+            string reason;
+            return display != null && pauses.TryGetValue(display, out reason) ? reason : null;
+        }
 
         internal void RefreshDisplays()
         {
@@ -88,7 +98,13 @@ namespace GhostD
 
         internal void Retry()
         {
-            foreach (var slot in slots.Values) if (slot.Failure != null) slot.Requested = null;
+            foreach (var slot in slots.Values)
+            {
+                if (slot.Failure == null) continue;
+                slot.Requested = null;
+                slot.Failure = null;
+                if (slot.WatchKey != null) watchdog.Reset(slot.WatchKey);
+            }
             nextLayer = 0;
         }
 
@@ -128,8 +144,11 @@ namespace GhostD
             }
             foreach (string key in slots.Keys.Where(id => !plan.Any(x => x.Display == id)).ToArray())
             {
-                slots[key].Dispose();
+                Slot removed = slots[key];
+                if (removed.WatchKey != null) watchdog.Reset(removed.WatchKey);
+                removed.Dispose();
                 slots.Remove(key);
+                pauses.Remove(key);
             }
             foreground = new WallpaperForeground(Options.PauseApps);
             string global = Paused ? "paused by you" : locked ? "Windows is locked" :
@@ -143,19 +162,19 @@ namespace GhostD
                 if (!slots.TryGetValue(part.Display, out slot))
                     slots.Add(part.Display, slot = new Slot());
                 string pause = global ?? PauseFor(part);
+                if (pause == null) pauses.Remove(part.Display);
+                else pauses[part.Display] = pause;
                 try
                 {
                     UpdateSlot(slot, part, pause != null, part.Audio && (!Options.MuteWhileWorking || !foreground.OtherApp) ? Options.Volume : 0);
                 }
                 catch (System.ComponentModel.Win32Exception error)
                 {
-                    slot.Failure = error.Message;
-                    CloseIncoming(slot);
+                    FailSlot(slot, slot.WatchKey ?? WatchKey(part), error.Message);
                 }
                 catch (InvalidOperationException error)
                 {
-                    slot.Failure = error.Message;
-                    CloseIncoming(slot);
+                    FailSlot(slot, slot.WatchKey ?? WatchKey(part), error.Message);
                 }
                 if (slot.Player != null)
                 {
@@ -188,55 +207,98 @@ namespace GhostD
 
         private void UpdateSlot(Slot slot, WallpaperTarget target, bool paused, int volume)
         {
+            string key = WatchKey(target);
+            if (!String.Equals(slot.WatchKey, key, StringComparison.OrdinalIgnoreCase))
+            {
+                if (slot.WatchKey != null) watchdog.Reset(slot.WatchKey);
+                slot.WatchKey = key;
+                slot.Failure = null;
+            }
+
+            bool attempt = true;
             if (slot.Player != null && (!slot.Player.Alive || slot.Player.View.Error != null))
             {
-                slot.Failure = slot.Player.View.Error;
+                string message = slot.Player.View.Error ?? "The wallpaper stopped playing.";
                 slot.Player.Dispose();
                 slot.Player = null;
-                if (slot.Failure == null && slot.Incoming == null) slot.Requested = null;
+                FailSlot(slot, key, message);
+                attempt = false;
             }
-            if (slot.Incoming != null && !slot.Incoming.Alive)
+
+            if (attempt && watchdog.Failed(key) && slot.Requested == null)
             {
-                CloseIncoming(slot);
-                slot.Requested = null;
-            }
-            if (slot.Requested != target.Item.Id)
-            {
-                CloseIncoming(slot);
-                slot.Failure = null;
-                if (slot.Player == null || slot.Player.View.Item.Id != target.Item.Id)
+                if (watchdog.CanRetry(key, watch.ElapsedMilliseconds, paused))
                 {
-                    slot.Requested = target.Item.Id;
-                    string approval;
-                    approvedPrograms.TryGetValue(target.Item.Id, out approval);
-                    var view = new WallpaperView(target.Item, Options.Fit, target.Bounds.Width, approval);
-                    try { slot.Incoming = new DesktopSurface(layer, view, target.Bounds); }
-                    catch { view.Dispose(); throw; }
-                    slot.Started = watch.ElapsedMilliseconds;
-                    view.Open();
+                    watchdog.ConsumeRetry(key);
+                    slot.Failure = null;
                 }
-                slot.Requested = target.Item.Id;
+                else attempt = false;
             }
-            if (slot.Incoming != null)
+
+            if (attempt)
             {
-                var view = slot.Incoming.View;
-                if (view.Error != null || (!view.Ready && watch.ElapsedMilliseconds - slot.Started >= 20000))
+                if (slot.Incoming != null && !slot.Incoming.Alive)
                 {
-                    slot.Failure = view.Error ?? "This wallpaper took too long to load.";
-                    CloseIncoming(slot);
+                    string message = slot.Incoming.View.Error ?? "The wallpaper stopped playing.";
+                    FailSlot(slot, key, message);
                 }
-                else if (view.Ready)
+                if (slot.Failure == null)
                 {
-                    slot.Incoming.Show(target.Bounds);
-                    if (slot.Player != null) slot.Player.Dispose();
-                    slot.Player = slot.Incoming;
-                    slot.Incoming = null;
+                    if (slot.Requested != target.Item.Id)
+                    {
+                        CloseIncoming(slot);
+                        slot.Failure = null;
+                        if (slot.Player == null || slot.Player.View.Item.Id != target.Item.Id)
+                        {
+                            slot.Requested = target.Item.Id;
+                            string approval;
+                            approvedPrograms.TryGetValue(target.Item.Id, out approval);
+                            var view = new WallpaperView(target.Item, Options.Fit, target.Bounds.Width, approval);
+                            try { slot.Incoming = new DesktopSurface(layer, view, target.Bounds); }
+                            catch { view.Dispose(); throw; }
+                            slot.Started = watch.ElapsedMilliseconds;
+                            view.Open();
+                        }
+                        slot.Requested = target.Item.Id;
+                    }
+                    if (slot.Incoming != null)
+                    {
+                        var view = slot.Incoming.View;
+                        if (view.Error != null || (!view.Ready && watch.ElapsedMilliseconds - slot.Started >= 20000))
+                        {
+                            string message = view.Error ?? "This wallpaper took too long to load.";
+                            FailSlot(slot, key, message);
+                        }
+                        else if (view.Ready)
+                        {
+                            slot.Incoming.Show(target.Bounds);
+                            if (slot.Player != null) slot.Player.Dispose();
+                            slot.Player = slot.Incoming;
+                            slot.Incoming = null;
+                            watchdog.Reset(key);
+                        }
+                    }
                 }
             }
             if (slot.Player == null) return;
             slot.Player.Resize(target.Bounds);
             slot.Player.View.SetFit(Options.Fit);
             slot.Player.View.Playback(paused, volume);
+        }
+
+        private static string WatchKey(WallpaperTarget target)
+        {
+            return target.Display + "|" + target.Item.Id;
+        }
+
+        // One failure schedules a single retry after WallpaperWatchdog.RetryDelayMs;
+        // a second failure for the same target stops there and keeps the message.
+        private void FailSlot(Slot slot, string key, string message)
+        {
+            CloseIncoming(slot);
+            slot.Failure = message;
+            slot.Requested = null;
+            watchdog.Fail(key, message, watch.ElapsedMilliseconds);
         }
 
         private static void CloseIncoming(Slot slot)
@@ -292,6 +354,8 @@ namespace GhostD
             pointer.Stop();
             foreach (var slot in slots.Values) slot.Dispose();
             slots.Clear();
+            pauses.Clear();
+            watchdog.Clear();
         }
 
         public void Dispose()

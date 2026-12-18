@@ -4,9 +4,12 @@ ghost|D keeps its data on your PC.
 
 ## What is stored
 
-- `%LOCALAPPDATA%\GhostD\desk.xml` stores widget, layout and taskbar settings.
+- `%LOCALAPPDATA%\GhostD\desk.xml` stores widget, layout and taskbar settings,
+  including optional app rules the user typed (process name, window class or
+  exact window title).
 - `%LOCALAPPDATA%\GhostD\bar-dock.xml` stores status bar and dock settings.
-- `%LOCALAPPDATA%\GhostD\wallpapers.xml` stores the wallpaper library.
+- `%LOCALAPPDATA%\GhostD\wallpapers.xml` stores the wallpaper library, display
+  picks and playlists (library item ids, interval, shuffle flag and seed).
 - `%LOCALAPPDATA%\GhostD\workspaces.xml` stores pinned WSL distribution names.
 - `%LOCALAPPDATA%\GhostD\native` holds the extracted taskbar helper and its
   bounded diagnostic log while taskbar styling is used.
@@ -25,10 +28,16 @@ does not proxy or log those requests.
 The optional native taskbar helper and the sensor readers do not use the
 network.
 
-## Sensors
+## Sensors and taskbar rules
 
 CPU load, memory, temperatures, GPU readings and screen frame changes are read
 locally for the widgets. They are not sent anywhere.
+
+While taskbar styling is on, GhostD reads the class, title, visibility,
+cloaking, maximised and process facts of open windows to pick a state and
+evaluate app rules. Those facts stay in memory. A window title is never logged
+or saved unless you typed that exact title into an app rule in `desk.xml`.
+Taskbar app rules are matched locally and nothing is sent anywhere.
 
 ## Workspaces
 

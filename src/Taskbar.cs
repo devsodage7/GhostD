@@ -4,74 +4,9 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Xml.Serialization;
 
 namespace GhostD
 {
-    public enum TaskbarMode { Original = 0, Clear = 1, Acrylic = 2, Opaque = 3, Blur = 4 }
-
-    // Saved in desk.xml next to the layouts. Every field keeps a safe default, so
-    // an older file without this section simply loads with the taskbar untouched.
-    public sealed class TaskbarStyle
-    {
-        [XmlAttribute] public bool Enabled;
-        [XmlAttribute] public TaskbarMode Mode = TaskbarMode.Acrylic;
-        [XmlAttribute] public string Tint = "#101114";
-        [XmlAttribute] public int Alpha = 140;
-        [XmlAttribute] public bool Line = true;
-        [XmlAttribute] public bool MatchAccent;
-        [XmlAttribute] public bool WhenMaximized;
-        [XmlAttribute] public TaskbarMode MaximizedMode = TaskbarMode.Opaque;
-        [XmlAttribute] public bool WhenStart;
-        [XmlAttribute] public TaskbarMode StartMode = TaskbarMode.Clear;
-        [XmlAttribute] public bool WhenDesktop;
-        [XmlAttribute] public TaskbarMode DesktopMode = TaskbarMode.Clear;
-        [XmlAttribute] public bool WhenBattery;
-        [XmlAttribute] public TaskbarMode BatteryMode = TaskbarMode.Original;
-
-        internal void Check()
-        {
-            if (!Enum.IsDefined(typeof(TaskbarMode), Mode)) Mode = TaskbarMode.Acrylic;
-            if (!Enum.IsDefined(typeof(TaskbarMode), MaximizedMode)) MaximizedMode = TaskbarMode.Opaque;
-            if (!Enum.IsDefined(typeof(TaskbarMode), StartMode)) StartMode = TaskbarMode.Clear;
-            if (!Enum.IsDefined(typeof(TaskbarMode), DesktopMode)) DesktopMode = TaskbarMode.Clear;
-            if (!Enum.IsDefined(typeof(TaskbarMode), BatteryMode)) BatteryMode = TaskbarMode.Original;
-            if (Alpha < 0) Alpha = 0;
-            else if (Alpha > 255) Alpha = 255;
-            if (!IsTint(Tint)) Tint = "#101114";
-            else Tint = Tint.ToUpperInvariant();
-        }
-
-        private static bool IsTint(string value)
-        {
-            if (String.IsNullOrEmpty(value) || value.Length != 7 || value[0] != '#') return false;
-            for (int i = 1; i < 7; ++i)
-                if (!Uri.IsHexDigit(value[i])) return false;
-            return true;
-        }
-
-        internal uint Argb()
-        {
-            Check();
-            int red = Convert.ToInt32(Tint.Substring(1, 2), 16);
-            int green = Convert.ToInt32(Tint.Substring(3, 2), 16);
-            int blue = Convert.ToInt32(Tint.Substring(5, 2), 16);
-            return ((uint)Alpha << 24) | ((uint)red << 16) | ((uint)green << 8) | (uint)blue;
-        }
-
-        internal static string Name(TaskbarMode mode)
-        {
-            switch (mode)
-            {
-                case TaskbarMode.Clear: return "Clear";
-                case TaskbarMode.Acrylic: return "Acrylic";
-                case TaskbarMode.Opaque: return "Opaque";
-                case TaskbarMode.Blur: return "Blur";
-                default: return "Original";
-            }
-        }
-    }
-
     // Talks to the small native helper that is loaded into Explorer only while the
     // taskbar is styled. The helper owns the XAML brushes; this class only decides
     // when to attach, which look wins and how it ends.
@@ -88,6 +23,7 @@ namespace GhostD
         private const uint MsgRestore = WmApp + 5;
         private const uint SmtoBlock = 0x0001;
         private const uint SmtoAbortIfHung = 0x0002;
+        private const int MaxSnapshotWindows = 64;
         private static readonly IntPtr MessageParent = new IntPtr(-3);
         private static readonly IntPtr OurPid = new IntPtr(System.Diagnostics.Process.GetCurrentProcess().Id);
 
@@ -102,6 +38,8 @@ namespace GhostD
         [UnmanagedFunctionPointer(CallingConvention.Winapi)]
         private delegate bool InstallHookFn(IntPtr taskbar);
 
+        private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
+
         [StructLayout(LayoutKind.Sequential)]
         private struct PowerStatus
         {
@@ -113,6 +51,15 @@ namespace GhostD
             public int Full;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WindowBounds
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string className, string title);
 
@@ -122,6 +69,15 @@ namespace GhostD
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetClassName(IntPtr window, StringBuilder name, int length);
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, StringBuilder text, int length);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowTextLength(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
 
@@ -130,6 +86,9 @@ namespace GhostD
 
         [DllImport("user32.dll")]
         private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr window, out WindowBounds bounds);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, IntPtr lparam,
@@ -149,39 +108,31 @@ namespace GhostD
 
         internal static string Status { get { return status; } }
 
+        internal static TaskbarLook Look(TaskbarStyle style, bool preview, TaskbarState? forced)
+        {
+            if (style == null) return TaskbarResolver.Resolve(null, null, preview, forced);
+            if (!style.Enabled && !preview) return TaskbarResolver.Resolve(style, null, false, null);
+            TaskbarSnapshot snapshot = preview && forced.HasValue ? null : Capture();
+            return TaskbarResolver.Resolve(style, snapshot, preview, forced);
+        }
+
         internal static TaskbarMode Effective(TaskbarStyle style, bool preview)
         {
-            if (!style.Enabled && !preview) return TaskbarMode.Original;
-            if (style.WhenStart && StartMenuOpen()) return style.StartMode;
-            if (style.WhenMaximized && MaximizedWindow()) return style.MaximizedMode;
-            if (style.WhenDesktop && DesktopFocused()) return style.DesktopMode;
-            if (style.WhenBattery && BatterySaver()) return style.BatteryMode;
-            return style.Mode;
+            return Look(style, preview, null).Mode;
         }
 
         internal static string Reason(TaskbarStyle style, bool preview)
         {
-            if (!style.Enabled && !preview) return null;
-            if (style.WhenStart && StartMenuOpen()) return "the Start menu is open";
-            if (style.WhenMaximized && MaximizedWindow()) return "a window is maximised";
-            if (style.WhenDesktop && DesktopFocused()) return "the desktop has focus";
-            if (style.WhenBattery && BatterySaver()) return "battery saver is on";
-            return null;
+            return Look(style, preview, null).Reason;
         }
 
-        internal static void Sync(TaskbarStyle style, bool preview)
+        internal static void Sync(TaskbarStyle style, bool preview, TaskbarState? previewState = null)
         {
             bool wanted = style != null && (style.Enabled || preview);
             if (!wanted)
             {
-                if (lastKey.HasValue)
-                {
-                    IntPtr answer;
-                    foreach (IntPtr control in Controls()) Send(control, MsgRestore, IntPtr.Zero, IntPtr.Zero, 800, out answer);
-                    lastKey = null;
-                    lastControls = null;
-                }
-                SetStatus(library == IntPtr.Zero ? "Styling is off." : "Original Windows look");
+                if (lastKey.HasValue) Restore();
+                else SetStatus(library == IntPtr.Zero ? "Styling is off." : "Original Windows look");
                 return;
             }
 
@@ -195,8 +146,11 @@ namespace GhostD
                 return;
             }
 
-            TaskbarMode mode = Effective(style, preview);
-            long key = (long)(uint)mode | ((long)WireTint(style, mode) << 8) | (style.Line ? 1L << 40 : 0);
+            TaskbarSnapshot snapshot = preview && previewState.HasValue ? null : Capture();
+            TaskbarLook look = TaskbarResolver.Resolve(style, snapshot, preview, previewState);
+            TaskbarMode mode = look.Mode;
+            uint wire = look.WireTint();
+            long key = (long)(uint)mode | ((long)wire << 8) | (style.Line ? 1L << 40 : 0);
             if (lastKey == key && Same(controls, lastControls))
             {
                 SetStatus("Running in Explorer  ·  " + controls.Count + (controls.Count == 1 ? " surface" : " surfaces"));
@@ -204,7 +158,7 @@ namespace GhostD
             }
 
             int packed = unchecked((int)((uint)mode | (style.Line ? 0x100u : 0u)));
-            IntPtr tint = new IntPtr(unchecked((int)WireTint(style, mode)));
+            IntPtr tint = new IntPtr(unchecked((int)wire));
             IntPtr reply;
             foreach (IntPtr control in controls)
             {
@@ -216,32 +170,13 @@ namespace GhostD
             SetStatus("Running in Explorer  ·  " + controls.Count + (controls.Count == 1 ? " surface" : " surfaces"));
         }
 
-        // Acrylic and Blur carry their own tint treatment so the three see-through
-        // looks stay distinguishable even when the system draws a flat fallback.
-        private static uint WireTint(TaskbarStyle style, TaskbarMode mode)
-        {
-            uint argb = style.Argb();
-            if (mode == TaskbarMode.Blur) return argb & 0x00FFFFFFu;
-            if (mode != TaskbarMode.Acrylic) return argb;
-            int red = Lift((argb >> 16) & 0xFF);
-            int green = Lift((argb >> 8) & 0xFF);
-            int blue = Lift(argb & 0xFF);
-            return (argb & 0xFF000000u) | ((uint)red << 16) | ((uint)green << 8) | (uint)blue;
-        }
-
-        private static int Lift(uint channel)
-        {
-            int value = (int)channel;
-            return value + (255 - value) * 22 / 100;
-        }
-
         internal static void Restore()
         {
             IntPtr answer;
             foreach (IntPtr control in Controls()) Send(control, MsgRestore, IntPtr.Zero, IntPtr.Zero, 1200, out answer);
             lastKey = null;
             lastControls = null;
-            if (library != IntPtr.Zero) SetStatus("Original Windows look");
+            SetStatus(library == IntPtr.Zero ? "Styling is off." : "Original Windows look");
         }
 
         internal static void Shutdown()
@@ -251,6 +186,100 @@ namespace GhostD
             foreach (IntPtr control in Controls()) Send(control, MsgHostExit, IntPtr.Zero, IntPtr.Zero, 1200, out answer);
             lastKey = null;
             lastControls = null;
+        }
+
+        private static TaskbarSnapshot Capture()
+        {
+            var snapshot = new TaskbarSnapshot();
+            snapshot.BatterySaver = BatterySaver();
+            IntPtr foreground = GetForegroundWindow();
+            var processNames = new Dictionary<uint, string>();
+            TaskbarWindowFacts foregroundFacts = null;
+
+            EnumWindowsProc callback = delegate(IntPtr window, IntPtr parameter)
+            {
+                if (snapshot.Windows.Count >= MaxSnapshotWindows) return false;
+                TaskbarWindowFacts facts = ReadFacts(window, processNames, false);
+                if (facts == null) return true;
+                snapshot.Windows.Add(facts);
+                if (window == foreground) foregroundFacts = facts;
+                return true;
+            };
+            EnumWindows(callback, IntPtr.Zero);
+
+            if (foreground != IntPtr.Zero)
+            {
+                if (foregroundFacts == null) foregroundFacts = ReadFacts(foreground, processNames, true);
+                snapshot.Foreground = foregroundFacts;
+            }
+            return snapshot;
+        }
+
+        private static TaskbarWindowFacts ReadFacts(IntPtr window, Dictionary<uint, string> processNames, bool allowHidden)
+        {
+            bool visible = IsWindowVisible(window);
+            int cloakedValue = 0;
+            if (DwmGetWindowAttribute(window, 14, out cloakedValue, sizeof(int)) != 0) cloakedValue = 0;
+            bool cloaked = cloakedValue != 0;
+            if (!allowHidden)
+            {
+                if (!visible || cloaked) return null;
+                WindowBounds bounds;
+                if (!GetWindowRect(window, out bounds) || bounds.Right <= bounds.Left || bounds.Bottom <= bounds.Top) return null;
+            }
+            uint process;
+            GetWindowThreadProcessId(window, out process);
+            string className = ClassOf(window);
+            var facts = new TaskbarWindowFacts
+            {
+                ClassName = className,
+                Title = TitleOf(window),
+                Visible = visible,
+                Cloaked = cloaked,
+                Maximized = IsZoomed(window),
+                Desktop = TaskbarResolver.IsDesktopClass(className),
+                OwnProcess = process == (uint)OurPid.ToInt64()
+            };
+            if (!facts.OwnProcess && !facts.Desktop && !TaskbarResolver.IsShellSurface(facts))
+                facts.ProcessName = ProcessName(process, processNames);
+            return facts;
+        }
+
+        private static string ClassOf(IntPtr window)
+        {
+            var name = new StringBuilder(256);
+            return GetClassName(window, name, name.Capacity) > 0 ? name.ToString() : "";
+        }
+
+        private static string TitleOf(IntPtr window)
+        {
+            int length = GetWindowTextLength(window);
+            if (length <= 0) return "";
+            if (length > 511) length = 511;
+            var text = new StringBuilder(length + 1);
+            return GetWindowText(window, text, text.Capacity) > 0 ? text.ToString() : "";
+        }
+
+        private static string ProcessName(uint process, Dictionary<uint, string> names)
+        {
+            string name;
+            if (names.TryGetValue(process, out name)) return name;
+            name = "";
+            if (process != 0)
+            {
+                try
+                {
+                    using (var entry = System.Diagnostics.Process.GetProcessById((int)process))
+                        name = entry.ProcessName ?? "";
+                }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+                catch (NotSupportedException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            names[process] = name;
+            return name;
         }
 
         private static bool Prepare()
@@ -384,36 +413,6 @@ namespace GhostD
         private static void SetStatus(string value)
         {
             status = value;
-        }
-
-        private static bool StartMenuOpen()
-        {
-            IntPtr start = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Windows.UI.Core.CoreWindow", "Start");
-            if (start == IntPtr.Zero || !IsWindowVisible(start)) return false;
-            // Windows 11 keeps the Start window alive in the background. Cloaked
-            // means the shell has it parked, so it is not actually on screen.
-            int cloaked;
-            return DwmGetWindowAttribute(start, 14, out cloaked, sizeof(int)) != 0 || cloaked == 0;
-        }
-
-        private static bool MaximizedWindow()
-        {
-            IntPtr window = GetForegroundWindow();
-            if (window == IntPtr.Zero) return false;
-            uint process;
-            GetWindowThreadProcessId(window, out process);
-            if (process == (uint)OurPid.ToInt64()) return false;
-            return IsWindowVisible(window) && IsZoomed(window);
-        }
-
-        private static bool DesktopFocused()
-        {
-            IntPtr window = GetForegroundWindow();
-            if (window == IntPtr.Zero) return false;
-            var name = new StringBuilder(64);
-            if (GetClassName(window, name, name.Capacity) == 0) return false;
-            string kind = name.ToString();
-            return kind == "Progman" || kind == "WorkerW";
         }
 
         private static bool BatterySaver()
