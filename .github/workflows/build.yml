@@ -31,6 +31,10 @@ jobs:
           git rev-parse HEAD
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\Stage-Portable.ps1 -Executable .\dist\GhostD.exe -OutputFolder .\staging
 
+      - name: Test the staged executable and its embedded resources
+        shell: powershell
+        run: .\tests\Test-PortableCandidate.ps1 -Zip .\staging\GhostD-0.8.0-win-x64.zip
+
       - name: Write checksum
         shell: powershell
         run: |
