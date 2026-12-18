@@ -7,6 +7,7 @@ ghost|D keeps its data on your PC.
 - `%LOCALAPPDATA%\GhostD\desk.xml` stores widget, layout and taskbar settings.
 - `%LOCALAPPDATA%\GhostD\bar-dock.xml` stores status bar and dock settings.
 - `%LOCALAPPDATA%\GhostD\wallpapers.xml` stores the wallpaper library.
+- `%LOCALAPPDATA%\GhostD\workspaces.xml` stores pinned WSL distribution names.
 - `%LOCALAPPDATA%\GhostD\native` holds the extracted taskbar helper and its
   bounded diagnostic log while taskbar styling is used.
 
@@ -28,6 +29,13 @@ network.
 
 CPU load, memory, temperatures, GPU readings and screen frame changes are read
 locally for the widgets. They are not sent anywhere.
+
+## Workspaces
+
+The host summary and WSL discovery are local. GhostD does not log a distro
+list, terminal history or credentials. A terminal opened by the user is
+independent of GhostD. Following the optional setup help opens Microsoft's
+site in the default browser; it is not an automatic network request.
 
 ## Removing your data
 

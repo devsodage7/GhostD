@@ -41,6 +41,10 @@ ghost|D is a local desktop program, not a service.
 - Taskbar styling is off by default. The native helper is only loaded while
   the user enables that feature and restores the original taskbar brushes when
   styling stops or the host exits.
+- Workspaces lists distributions using only the Windows system WSL executable.
+  Studio and tray launches require a user action and a fresh exact-name match.
+  Imported layouts and saved pins are data, not shell commands. GhostD does not
+  install WSL, change defaults, elevate, or read interactive shell content.
 - There is no telemetry, analytics or automatic update channel.
 
 ## Scope

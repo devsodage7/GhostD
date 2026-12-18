@@ -178,3 +178,82 @@ The [Windows widget comparison](https://mydesktopwidget.com/blog/posts/best-wind
 - **Rainmeter variables:** a generated `.rmskin` with `@Include=#@#Vars.inc`, a nested `Greeting=GhostD #Label#`, `#Ink#`, `#BaseSize#`, `#Pad#` and a PNG at `#@#Themes/accent.png` loaded without limited-mode flags. Text, font size, colour, position and image path all expanded; the Calc measure rendered 40 from `#Pad# * 3 + 4`, the String measure rendered the nested label and the Time measure showed the year. A standalone `.ini` expanded its own variables. Re-importing reported “Already added”, while an empty ZIP, a text file and a missing file were skipped safely. Two skin tiles saved and reloaded in a fresh process with the same rendered text, and the real `desk.xml` stayed byte-identical.
 
 **Limits:** one physical display was tested; multi-monitor placement, touch, Narrator announcements and keyboard traversal of every menu were not hardware-verified. The status bar follows the main display only. Dock pins are limited to local `.exe` files and folders; Store app pins and shortcut arguments are not imported. Rainmeter WebParser, Lua, plugin DLLs, executables and unsupported measure types remain unavailable.
+
+## v0.8.0: Workspaces and WSL
+
+Documentation and source review, 18 December 2026. No upstream installers,
+scripts or executables were run. WSM revision
+[400c0a551d4d956388da1bed64a020b72511f811](https://github.com/HemantKArya/WSM/commit/400c0a551d4d956388da1bed64a020b72511f811).
+Upstream compatibility and timing reports are not GhostD measurements.
+
+| Tool | Useful pattern | Limit for GhostD |
+| --- | --- | --- |
+| [WSM](https://github.com/HemantKArya/WSM/tree/400c0a551d4d956388da1bed64a020b72511f811) | Named guest inventory and attach | Inspection can start its daemon; design reference only |
+| [Microsoft WSL](https://learn.microsoft.com/windows/wsl/basic-commands) | Separate discovery and explicit start by name | Localized CLI output and optional Windows components |
+| [Windows Terminal](https://learn.microsoft.com/windows/terminal/dynamic-profiles) | Per-distribution WSL launch entries | Profile presence is not a running state |
+| [PowerToys Command Palette](https://learn.microsoft.com/windows/powertoys/command-palette/overview) | Keyboard navigation and pinned quick access | General command execution is outside scope |
+| [Hyper-V](https://learn.microsoft.com/windows-server/virtualization/hyper-v/checkpoints) | Explicit checkpoints | Provider-specific restore, permissions and storage |
+| [Windows Sandbox](https://learn.microsoft.com/windows/security/threat-protection/windows-sandbox/windows-sandbox-overview) | Disposable isolated guest | Not a persistent distro inventory |
+| [Docker Desktop](https://docs.docker.com/desktop/features/wsl/) | WSL 2 integration | Containers and distributions have different states |
+| [QEMU](https://www.qemu.org/docs/master/system/introduction.html) | System emulation and accelerator separation | Wider image, graphics and lifecycle trust boundary |
+| [Canonical Multipass](https://canonical.com/multipass/docs/latest/reference/command-line-interface/) | Named instances, shells, snapshots and sharing | Separate VM manager and lifecycle |
+| [VS Code WSL](https://code.visualstudio.com/docs/remote/wsl) | Explicit project connection | Editor extension/server unnecessary for a terminal |
+
+### Closer comparisons
+
+**WSM.** The pinned [CLI dispatcher](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-cli/src/main.rs#L209-L308)
+routes inventory through RPC; [daemon setup](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-cli/src/daemon.rs#L6-L41)
+may start a detached daemon. The [manager](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsmd/src/manager.rs#L69-L82)
+reads named manifests and separates evidence of running from SSH readiness.
+[Diagnostics](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-cli/src/doctor.rs)
+probe capabilities and have an explicit state-changing fix path. WSM's
+[shell path](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-cli/src/main.rs#L354-L395)
+can create/start/resume and attach over SSH or serial. Start, resume, exec,
+jobs, GUI, copy, mount and share can bring up a guest. An interrupted streamed
+command is not successful merely because it connected. [Jobs](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-cli/src/jobs.rs)
+have guest-local state and do not survive cold boot; [sharing](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsmd/src/manager.rs#L538-L572)
+bridges explicitly shared paths through loopback WebDAV. [Provider setup](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-core/src/provider.rs)
+differs for graphics; the [suspend path](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsmd/src/manager.rs#L353-L389)
+saves eligible headless guests and shuts down GPU guests instead. The GPU
+prototype uses Vulkan, not proof of Direct3D or universal support. The
+[builder](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/crates/wsm-builder/src/lib.rs)
+handles image import/export and integrity checks. See upstream
+[README](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/README.md),
+[results](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/RESULTS.md)
+and [roadmap](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/docs/ROADMAP.md)
+for limitations; GhostD does not run these programs.
+
+**WSL.** The official commands separate installed names from verbose
+metadata. Reconcile the lists by observed name; do not infer a running
+state from a terminal process or report host capability from WSL generation.
+Windows may initialize its WSL service while handling inventory. GhostD
+starts no daemon and makes no guest-start request during discovery.
+
+**Windows Terminal and PowerToys.** Terminal's per-distro profile removes
+the need to type a target or change defaults. Its presence is not evidence
+of a ready guest. PowerToys demonstrates a keyboard-accessible, pinned path
+without making users repeat navigation. GhostD exposes narrowly defined
+distro actions and keeps regular dock entries separate.
+
+### Decisions and provenance
+
+1. Ship read-only local host and distro discovery on demand, with bounded
+   diagnostics and known/unknown status, not a VM or system manager.
+2. Ship explicit terminal launch for an exact freshly matched installed
+   target; the terminal outlives GhostD. A launch request is not running state.
+3. Ship local name-only favourites through the existing tray. Keep stale pins
+   removable; never act on an imported layout.
+
+Defer VM providers, snapshots, resource limits, jobs, sharing, remote Mac
+connections and GPU-backed guests. A future macOS design requires an
+independent [Apple licensing](https://www.apple.com/legal/sla/) review. No
+guest images, Apple software, boot patches or upstream assets ship here.
+
+WSM's pinned [workspace manifest](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/Cargo.toml)
+declares MIT at workspace level, but the CLI, core, daemon and builder
+manifests at that revision neither declare a package license nor opt in via
+`license.workspace`. No root license file was found. The pinned
+[dependency inventory](https://github.com/HemantKArya/WSM/blob/400c0a551d4d956388da1bed64a020b72511f811/docs/DEPENDENCIES.md)
+identifies separate terms for upstream components; workspace metadata is
+not a blanket grant. GhostD's implementation uses no WSM code or assets
+and adds no bundled runtime dependency.
